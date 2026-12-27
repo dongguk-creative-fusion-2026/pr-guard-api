@@ -1,0 +1,52 @@
+# 데스크톱 AI에서 PR Guard 사용하기
+
+데스크톱 AI에 PR 링크를 건네면 Skill이 사용자 전용 CLI를 설치하고 기존 PR Guard 워커에 분석을 요청한다. 사용자는 첫 연결 때 브라우저에서 GitHub 계정을 승인한다. 현재 대상은 PR Guard에 등록된 공개 저장소의 열린 PR이다.
+
+## 로컬 서버 설정
+
+API와 웹을 각각 해당 저장소의 README에 따라 실행한다. 두 서버에 같은 `API_TOKEN`을 설정하고 API의 `WEB_URL`과 웹의 `AGENT_WEB_URL`을 브라우저가 접근할 수 있는 동일한 origin으로 설정한다. 로컬 예시는 `http://localhost:3000`이다. 웹의 `API_BASE_URL`은 Spring 서버 주소다. CLI는 `PRGUARD_API_URL`을 읽으며 기본값은 `http://localhost:8080`이다. 운영 서버 주소에는 HTTPS를 사용한다.
+
+GitHub OAuth 앱에 콜백 `<AGENT_WEB_URL>/agent/oauth/callback`을 등록하고 웹 서버에 `AGENT_GITHUB_CLIENT_ID`, `AGENT_GITHUB_CLIENT_SECRET`을 설정한다. 로그인은 공개 계정 ID만 확인한다. PR 조회와 분석에는 기존 백엔드의 GitHub 설정을 사용한다.
+
+웹에서 GitHub 로그인을 활성화하면 일반 사용자는 연결 페이지와 자신이 승인받은 보고서에 접근할 수 있다. 기존 대시보드와 서버 액션은 운영자 전용이다. 웹에 `AGENT_DASHBOARD_PASSWORD`를 설정한 뒤 사용자명 `admin`으로 접속해 저장소를 등록할 수 있다. 데스크톱에서 분석만 시연하려면 프로젝트 설정에서 GitHub 댓글 게시와 원격 테스트 실행을 꺼둔다. 기존 프로젝트의 분석 정책은 모든 진입점에서 동일하게 적용된다.
+
+운영자가 GitHub의 숫자 사용자 ID를 확인한 뒤 멤버십을 추가한다. 아래는 psql 변수에 실제 값을 대입하는 예다. ID는 로그인 이름 변경의 영향을 받지 않는다.
+
+```sql
+INSERT INTO agent_project_members (github_user_id, project_id)
+VALUES (:github_user_id, :project_id) ON CONFLICT DO NOTHING;
+
+DELETE FROM agent_project_members
+WHERE github_user_id = :github_user_id AND project_id = :project_id;
+```
+
+## Skill 준비
+
+API 저장소 루트에서 Windows x64용 로컬 번들을 만든다.
+
+```shell
+python cli/build_skill.py --target windows/amd64 --output build/desktop
+```
+
+ZIP 내부의 `prguard/`를 AI 앱이 읽는 Skill 디렉터리에 추가한다. Codex의 기본 위치는 `~/.codex/skills/prguard/`다. AI가 셸을 실행할 수 있어야 한다. 사용자가 PR 링크를 주면 Skill이 설치 스크립트를 실행한다. Windows 번들은 공식 Python 임베디드 런타임을 포함하므로 사용자 PC에 별도의 Python 설치가 필요 없다. 세션은 Windows 자격 증명 관리자에 보관한다.
+
+`--target windows/arm64` 또는 `--target posix`로 해당 플랫폼용 번들을 생성할 수 있다. POSIX 설치에는 Python 3, venv, pip 네트워크 접근과 시스템 키체인이 필요하다. 설치 스크립트가 전용 환경과 CLI를 준비한다. 릴리스 전에는 ZIP 자체를 사용하면 된다. `--download-url <고정 HTTPS 주소>`를 주면 CLI ZIP과 작은 Skill ZIP을 분리해 생성한다. 설치 시 Skill에 기록한 SHA-256으로 내려받은 CLI를 검증한다. 빌드 명령은 파일을 업로드하지 않는다.
+
+## 요청과 결과
+
+- `prguard analyze <PR URL> --json`은 GitHub에서 현재 head를 확인한다. 폴링·웹훅과 같은 큐를 사용하고 프로젝트, PR 번호, SHA가 같은 기본 리뷰 ID를 반환한다. 웹의 명시적인 재분석은 별도 run이다.
+- `prguard auth login --json`은 첫 호출에서 브라우저를 열고 사용자 코드를 반환한다. 같은 명령을 다시 실행하면 승인 상태를 확인한다. 디바이스 코드는 10분, 사용자 세션은 7일간 유효하다. 브라우저 자동 실행이 어려우면 `--no-browser`를 사용한다.
+- `prguard result <ID> --wait 20 --json`은 판정, 요약, 근거, SHA와 권한 검사를 거치는 보고서 URL을 반환한다. 대기 중인 작업은 같은 ID로 다시 조회한다.
+- `prguard auth logout --json`으로 CLI 연결을 해제한다. 접근 권한은 분석 생성과 결과 조회 시점마다 검사한다.
+
+Windows에서 설치 스크립트가 반환하는 명령은 `prguard.ps1`이다. PowerShell에서는 호출 연산자 `&`로 경로와 인수를 따로 전달한다.
+
+## 통합 검증
+
+Java 21로 API의 `gradlew test bootJar`, 웹의 `npm ci`, `npm test`, `npm run build`를 실행한다. 빌드한 Skill ZIP을 풀고 포함된 설치 스크립트로 CLI를 설치한다. 아래 테스트에는 Docker, Python requests, Node, 설치한 CLI가 필요하다.
+
+```shell
+python cli/tests/desktop_flow.py --jar build/libs/app.jar --web ../pr-guard-web --cli "<설치 스크립트가 반환한 경로>"
+```
+
+테스트는 임시 PostgreSQL과 로컬 GitHub 응답을 사용한다. 실제 CLI, OS 자격 증명 저장소, 웹 로그인 콜백, API, 워커를 실행한다. 동시에 같은 PR을 요청한 뒤 SHA를 변경하고, 프로젝트 권한을 회수해 결과 접근을 검사한다.
