@@ -123,16 +123,30 @@ class Client:
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="prguard")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--json", action="store_true", help="JSON으로 응답합니다 (기본 출력 형식).")
+    example = "prguard analyze https://github.com/dongguk-creative-fusion-2026/pr-guard-sandbox/pull/25 --json"
+    parser = argparse.ArgumentParser(
+        prog="prguard", parents=[common], description="GitHub PR을 분석하고 변경 근거를 확인합니다.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=f"사용 예\n  {example}\n  prguard result 1 --wait 20 --json\n\n"
+               "공개 샌드박스는 로그인 없이 사용할 수 있습니다. 각 명령에 --help를 붙이면 상세 사용법을 볼 수 있습니다.")
     commands = parser.add_subparsers(dest="command", required=True)
-    auth = commands.add_parser("auth").add_subparsers(dest="action", required=True)
-    auth.add_parser("login").add_argument("--no-browser", action="store_true")
-    auth.add_parser("logout")
-    commands.add_parser("analyze").add_argument("url")
-    result = commands.add_parser("result")
-    result.add_argument("id", type=int)
-    result.add_argument("--wait", type=int, default=0)
-    args = parser.parse_args([arg for arg in sys.argv[1:] if arg != "--json"])
+    auth = commands.add_parser("auth", parents=[common], help="로그인과 로그아웃").add_subparsers(dest="action", required=True)
+    login = auth.add_parser("login", parents=[common], help="GitHub 계정 연결",
+                            description="브라우저에서 승인한 뒤 같은 명령을 다시 실행하면 연결을 완료합니다.")
+    login.add_argument("--no-browser", action="store_true", help="브라우저를 열지 않고 승인 URL과 코드를 출력합니다.")
+    auth.add_parser("logout", parents=[common], help="현재 연결 해제", description="서버 세션과 로컬 로그인 정보를 제거합니다.")
+    analyze = commands.add_parser("analyze", parents=[common], help="PR 링크로 분석 요청",
+                                  formatter_class=argparse.RawDescriptionHelpFormatter,
+                                  description="현재 커밋의 기존 리뷰를 반환하거나 새 분석을 시작합니다.",
+                                  epilog=example)
+    analyze.add_argument("url", metavar="PR_URL", help="연결된 저장소의 열린 GitHub PR 주소")
+    result = commands.add_parser("result", parents=[common], help="분석 ID로 진행 상태와 결과 조회",
+                                 description="DONE이면 판정과 근거를 반환합니다. PENDING 또는 RUNNING이면 같은 ID로 다시 조회하세요.")
+    result.add_argument("id", type=int, metavar="ANALYSIS_ID", help="analyze 응답의 analysisId")
+    result.add_argument("--wait", type=int, default=0, metavar="SECONDS", help="조회 시 기다릴 시간 (0~60초, 기본 0초)")
+    args = parser.parse_args()
     try:
         origin_file = Path(__file__).with_name("api-origin.txt")
         default = origin_file.read_text(encoding="utf8").strip() if origin_file.is_file() else "http://localhost:8080"
@@ -153,4 +167,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if not sys.stdout.isatty():
+        sys.stdout.reconfigure(encoding="utf-8")
     sys.exit(main())
