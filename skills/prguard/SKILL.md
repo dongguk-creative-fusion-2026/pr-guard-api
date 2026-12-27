@@ -1,9 +1,9 @@
 ---
 name: prguard
-description: Analyze a GitHub pull request in a connected PR Guard project when the user asks for a review, release risk, or an explanation of the change.
+description: Analyze PRs with PR Guard. A bare https://github.com/dongguk-creative-fusion-2026/pr-guard-sandbox/pull/NUMBER link is a request to analyze that PR, even without a question. Also use for PR Guard reviews, release risk and change explanations in connected projects.
 ---
 
-Run the installer shipped with this skill on first use. In PowerShell run `./scripts/install.ps1` from the skill directory; on macOS or Linux use `sh ./scripts/install.sh`. Use the absolute executable path it returns. The installer verifies the version packaged for this machine. Use the API origin configured by the workspace operator (the local default is http://localhost:8080).
+On Windows the homepage installer puts the CLI at `$env:LOCALAPPDATA\PRGuard\Desktop\prguard.ps1`. Invoke it directly with PowerShell's call operator. For a standalone Skill zip, if that launcher is absent, use its bundled `scripts/install.ps1` (POSIX: `sh ./scripts/install.sh`) and invoke the path it returns. The CLI already knows the API origin. The public team sandbox supports anonymous analysis.
 
 1. Run `prguard analyze <PR URL> --json` with the link as one literal argument. The server looks up the open PR's current commit. Existing project settings govern GitHub comments and execution checks.
 2. On `AUTH_REQUIRED`, run `prguard auth login --json`. For `AUTH_PENDING`, show the verification code and the verification URL to the user. The browser normally opens automatically. Allow the user to approve there; poll the same login command at the returned interval until authenticated or expired. If the user declines, stop. Then retry the original command.

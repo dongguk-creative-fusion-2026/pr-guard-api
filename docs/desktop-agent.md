@@ -1,6 +1,15 @@
 # 데스크톱 AI에서 PR Guard 사용하기
 
-데스크톱 AI에 PR 링크를 건네면 Skill이 사용자 전용 CLI를 설치하고 기존 PR Guard 워커에 분석을 요청한다. 사용자는 첫 연결 때 브라우저에서 GitHub 계정을 승인한다. 현재 대상은 PR Guard에 등록된 공개 저장소의 열린 PR이다.
+Windows 사용자는 홈페이지에서 **Codex에 연결**을 눌러 MSI를 열고 설치한다. 새 Codex 대화에 팀 샌드박스 PR URL만 붙이면 Skill이 함께 설치된 CLI를 호출한다. 공개 샌드박스 모드에서 이 저장소의 열린 PR 분석과 보고서 열람에는 로그인이 필요 없다. 다른 프로젝트는 기존 멤버십과 GitHub 로그인을 사용한다.
+
+## 홈페이지 설치 경로를 로컬에서 검증하기
+
+1. API 서버에 `prguard.agent.public-sandbox=true`와 운영 API 토큰을 설정한다. 등록된 `dongguk-creative-fusion-2026/pr-guard-sandbox` 프로젝트의 댓글, 원격 실행을 끈다. 공개 모드는 기본으로 꺼져 있다.
+2. Windows x64, Python 3.12에서 `python cli/build_windows_setup.py --output build/desktop --api-origin http://localhost:8080`을 실행한다. 빌더는 공식 Python 런타임의 고정 SHA-256을 확인하고 CLI·런타임·Skill을 사용자 단위 MSI에 포함한다.
+3. 웹 빌드 후 생성한 `PRGuard-Codex-Setup.msi`를 웹의 `.next/`에 복사한다. 웹 서버에 이 파일의 SHA-256을 `PRGUARD_INSTALLER_SHA256`으로 설정하고 `API_BASE_URL`을 해당 API에 맞춘다. 홈은 설치 버튼을 표시한다. 다운로드 라우트는 매번 파일 해시를 대조한다. 기존 운영 화면은 `/dashboard`에서 운영자 인증 후 접근한다.
+4. 기존 CLI와 Skill이 없는 테스트 사용자로 홈페이지에서 설치한다. CLI는 `%LOCALAPPDATA%\PRGuard\Desktop`, Skill은 `%CODEX_HOME%\skills\prguard`(기본 `%USERPROFILE%\.codex\skills\prguard`)에 설치된다.
+5. 브라우저부터 설치까지 자동 검증하려면 Python Playwright, Chrome이 있는 Windows에서 `python cli/tests/homepage_install.py --homepage http://localhost:3000 --package build/desktop/PRGuard-Codex-Setup.msi --artifacts build/connect-e2e`를 실행한다. 실제 홈페이지 링크를 클릭해 내려받은 MSI를 설치하고 CLI와 API 상태를 검사한다.
+6. **새 프로젝트 없는 Codex 대화**에 PR 링크 한 줄만 보낸다. 대화 기록의 Skill 읽기와 CLI 호출, 응답의 SHA·리뷰 ID, 서버의 `Agent analyze` / `Agent result` 로그를 비교한다. 다음 새 대화에서 같은 URL을 보내면 신규 리뷰가 생기지 않아야 한다.
 
 ## 로컬 서버 설정
 

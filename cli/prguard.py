@@ -1,6 +1,7 @@
 import argparse
 import json
 import os
+from pathlib import Path
 import sys
 import time
 from urllib.error import HTTPError, URLError
@@ -107,10 +108,18 @@ class Client:
     def result(self, analysis_id, wait):
         deadline = time.monotonic() + wait
         while True:
-            report = self.request("GET", f"analyses/{analysis_id}", authenticated=True)
+            report = self.analysis_request("GET", f"analyses/{analysis_id}")
             if report["status"] not in {"PENDING", "RUNNING"} or time.monotonic() + 2 > deadline:
                 return report
             time.sleep(2)
+
+    def analysis_request(self, method, path, data=None):
+        try:
+            return self.request(method, path, data)
+        except Failure as exc:
+            if exc.code != "AUTH_REQUIRED":
+                raise
+        return self.request(method, path, data, authenticated=True)
 
 
 def main():
@@ -125,11 +134,13 @@ def main():
     result.add_argument("--wait", type=int, default=0)
     args = parser.parse_args([arg for arg in sys.argv[1:] if arg != "--json"])
     try:
-        client = Client(os.environ.get("PRGUARD_API_URL", "http://localhost:8080"))
+        origin_file = Path(__file__).with_name("api-origin.txt")
+        default = origin_file.read_text(encoding="utf8").strip() if origin_file.is_file() else "http://localhost:8080"
+        client = Client(os.environ.get("PRGUARD_API_URL", default))
         if args.command == "auth":
             data = client.login(not args.no_browser) if args.action == "login" else client.logout()
         elif args.command == "analyze":
-            data = client.request("POST", "analyses", {"prUrl": args.url}, authenticated=True)
+            data = client.analysis_request("POST", "analyses", {"prUrl": args.url})
         else:
             if args.id <= 0 or not 0 <= args.wait <= 60:
                 raise Failure("INVALID_ARGUMENT", "양수 ID와 0~60초 대기 시간을 지정하세요.")

@@ -24,6 +24,10 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/analyses")
 public class AgentAnalysisController {
+    private static final String SANDBOX = "dongguk-creative-fusion-2026/pr-guard-sandbox";
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(AgentAnalysisController.class);
+    @org.springframework.beans.factory.annotation.Value("${prguard.agent.public-sandbox:false}")
+    private boolean publicSandbox;
     private static final Pattern URL = Pattern.compile(
             "^https://github\\.com/([A-Za-z0-9-]{1,39})/([A-Za-z0-9._-]{1,100})/pull/([1-9][0-9]{0,9})/?(?:[?#][^\\s]*)?$");
     private final AgentAccess access;
@@ -50,7 +54,7 @@ public class AgentAnalysisController {
     @PostMapping
     public ResponseEntity<Result> analyze(@RequestHeader(value = "Authorization", required = false) String header,
             @RequestBody Request request) {
-        long user = access.user(header);
+        Long user = principal(header);
         var match = URL.matcher(request.prUrl() == null ? "" : request.prUrl().trim());
         if (!match.matches() || match.group(2).matches("\\.{1,2}")) throw invalidUrl();
         int number;
@@ -60,9 +64,10 @@ public class AgentAnalysisController {
             throw invalidUrl();
         }
         var repo = new RepoRef(match.group(1), match.group(2));
+        if (user == null) requirePublic(repo);
         long project = projects.findIdByRepo(repo.owner(), repo.name()).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "PROJECT_NOT_CONNECTED", "연결된 저장소가 아닙니다."));
-        access.requireMember(user, project);
+        if (user != null) access.requireMember(user, project);
         GitHubPull pull;
         try {
             pull = github.getPull(repo, number);
@@ -78,16 +83,31 @@ public class AgentAnalysisController {
         boolean created = tracker.track(project, pull);
         if (created) worker.wake();
         Review review = reviews.basicReview(project, number, pull.head().sha());
+        log.info("Agent analyze project={} pr={} sha={} review={} created={} anonymous={}",
+                project, number, review.headSha(), review.id(), created, user == null);
         return ResponseEntity.status(created ? HttpStatus.ACCEPTED : HttpStatus.OK).body(result(review));
     }
 
     @GetMapping("/{id}")
     public Result get(@RequestHeader(value = "Authorization", required = false) String header, @PathVariable long id) {
-        long user = access.user(header);
+        Long user = principal(header);
         Review review = reviews.findById(id).orElseThrow(() ->
                 new ApiException(HttpStatus.NOT_FOUND, "ANALYSIS_NOT_FOUND", "분석을 찾을 수 없습니다."));
-        access.requireMember(user, review.projectId());
+        if (user == null) requirePublic(projects.findById(review.projectId()).orElseThrow().ref());
+        else access.requireMember(user, review.projectId());
+        log.info("Agent result review={} status={} anonymous={}", id, review.status(), user == null);
         return result(review);
+    }
+
+    private Long principal(String header) {
+        if (publicSandbox && header == null) return null;
+        return access.user(header);
+    }
+
+    private void requirePublic(RepoRef repo) {
+        if (!SANDBOX.equalsIgnoreCase(repo.fullName()) || github.getRepo(repo).isPrivate()) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "AUTH_REQUIRED", "로그인이 필요합니다.");
+        }
     }
 
     private Result result(Review review) {
