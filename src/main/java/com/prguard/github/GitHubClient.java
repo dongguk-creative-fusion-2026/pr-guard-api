@@ -32,6 +32,10 @@ public class GitHubClient {
                 .defaultHeader(HttpHeaders.ACCEPT, "application/vnd.github+json")
                 .defaultHeader("X-GitHub-Api-Version", "2022-11-28")
                 .defaultStatusHandler(HttpStatusCode::isError, (req, res) -> {
+                    if (res.getStatusCode().value() == 403 && ("0".equals(res.getHeaders().getFirst("X-RateLimit-Remaining"))
+                            || res.getHeaders().containsKey("Retry-After"))) {
+                        throw new GitHubException(429, "GitHub API rate limit");
+                    }
                     throw new GitHubException(res.getStatusCode().value(),
                             req.getMethod() + " " + req.getURI().getPath() + " -> " + res.getStatusCode().value());
                 });

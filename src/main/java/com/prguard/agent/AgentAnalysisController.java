@@ -1,5 +1,6 @@
 package com.prguard.agent;
 
+import com.fasterxml.jackson.annotation.JsonRawValue;
 import com.prguard.analysis.FindingRepository;
 import com.prguard.analysis.Verdict;
 import com.prguard.common.ApiException;
@@ -66,6 +67,10 @@ public class AgentAnalysisController {
         try {
             pull = github.getPull(repo, number);
         } catch (GitHubException e) {
+            if (e.status() == 429) throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "GITHUB_RATE_LIMITED",
+                    "GitHub 요청 한도에 도달해 현재 커밋을 확인하지 못했습니다. 잠시 후 다시 시도하세요.");
+            if (e.status() == 403) throw new ApiException(HttpStatus.FORBIDDEN, "GITHUB_ACCESS_DENIED",
+                    "GitHub가 서버의 PR 조회를 거부했습니다. 저장소 접근 설정을 확인하세요.");
             if (e.status() == 404) throw new ApiException(HttpStatus.NOT_FOUND, "PULL_NOT_FOUND", "PR을 찾을 수 없습니다.");
             throw e;
         }
@@ -87,8 +92,10 @@ public class AgentAnalysisController {
 
     private Result result(Review review) {
         String web = links.webUrl();
+        boolean done = review.status() == ReviewStatus.DONE;
         return new Result(review.id(), review.headSha(), review.status(), review.verdict(), review.summary(),
-                review.status() == ReviewStatus.DONE ? findings.findByReview(review.id()) : List.of(),
+                done ? findings.findByReview(review.id()) : List.of(),
+                done ? reviews.changeEvidence(review.id()).orElse(null) : null,
                 web == null || web.isBlank() ? null : web.replaceAll("/$", "") + "/agent/reports/" + review.id());
     }
 
@@ -98,5 +105,5 @@ public class AgentAnalysisController {
 
     public record Request(String prUrl) {}
     public record Result(long analysisId, String headSha, ReviewStatus status, Verdict verdict, String summary,
-            List<FindingRepository.StoredFinding> findings, String reportUrl) {}
+            List<FindingRepository.StoredFinding> findings, @JsonRawValue String changeEvidence, String reportUrl) {}
 }

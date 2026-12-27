@@ -9,12 +9,15 @@ from pathlib import Path
 import secrets
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 
 import requests
+
+SANDBOX = "dongguk-creative-fusion-2026/pr-guard-sandbox"
 
 
 class GitHub(BaseHTTPRequestHandler):
@@ -25,6 +28,16 @@ class GitHub(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        if self.server.live and (path == f"/repos/{SANDBOX}" or path.startswith(f"/repos/{SANDBOX}/")):
+            response = subprocess.run(["gh", "api", "--hostname", "github.com", "--method", "GET", self.path],
+                                      capture_output=True, timeout=30)
+            self.reply(json.loads(response.stdout) if response.returncode == 0 else {}, 200 if response.returncode == 0 else 502)
+            return
+        if path == "/repos/fixture/app/pulls/8":
+            self.send_response(403)
+            self.send_header("X-RateLimit-Remaining", "0")
+            self.end_headers()
+            return
         pull = {"number": 7, "state": "open", "title": "Change onboarding", "body": "Local fixture",
                 "user": {"login": "member"}, "html_url": "https://github.com/fixture/app/pull/7",
                 "head": {"sha": type(self).sha, "ref": "feature"}, "base": {"sha": "c" * 40, "ref": "main"}}
@@ -71,6 +84,7 @@ def check(args, tmp, stack):
     api_port, web_port = free_port(), free_port()
     api, web = f"http://127.0.0.1:{api_port}", f"http://127.0.0.1:{web_port}"
     github = ThreadingHTTPServer(("127.0.0.1", 0), GitHub)
+    github.live = args.live_sandbox_pr is not None
     threading.Thread(target=github.serve_forever, daemon=True).start()
     stack.callback(github.server_close)
     stack.callback(github.shutdown)
@@ -83,7 +97,7 @@ def check(args, tmp, stack):
 
     def sql(statement):
         return subprocess.check_output(["docker", "exec", container, "psql", "-v", "ON_ERROR_STOP=1",
-                                        "-U", "postgres", "-d", "prguard", "-Atc", statement], text=True).strip()
+                                        "-U", "postgres", "-d", "prguard", "-Atc", statement], encoding="utf8").strip()
 
     def start(command, env, cwd=None):
         log = stack.enter_context((tmp / f"{len(command)}-{env.get('PORT')}.log").open("w+", encoding="utf8"))
@@ -103,10 +117,15 @@ def check(args, tmp, stack):
         "PGDATABASE": "prguard", "PORT": str(api_port), "SERVER_ADDRESS": "127.0.0.1",
         "API_TOKEN": server_token, "WEB_URL": web, "PRGUARD_GITHUB_APIURL": fixture,
         "OPENAI_API_KEY": "", "GITHUB_TOKEN": "", "GITHUB_COMMENT_ENABLED": "false",
-        "SONAR_ENABLED": "false", "GUARDDOG_ENABLED": "false"})
+        "SONAR_ENABLED": "false", "GUARDDOG_ENABLED": "false", "WORKSPACE_DIR": str(tmp / "workspace"),
+        "PR_CONFLICT_PYTHON": sys.executable, "POLL_INTERVAL": "PT24H"})
     ready(api + "/actuator/health", api_proc)
+    if github.live:
+        time.sleep(6)  # Let the initial project-wide poll finish before registering this single-PR case.
+    repo = SANDBOX if github.live else "fixture/app"
+    owner, name = repo.split("/")
     sql("INSERT INTO projects(owner,name,html_url,default_branch,comment_enabled,exec_enabled) "
-        "VALUES ('fixture','app','https://github.com/fixture/app','main',false,false);"
+        f"VALUES ('{owner}','{name}','https://github.com/{repo}','main',false,false);"
         "INSERT INTO agent_project_members VALUES (42,1)")
     # Redirect only GitHub OAuth calls in this test process to a loopback provider.
     preload = tmp / "oauth-fixture.cjs"
@@ -135,7 +154,7 @@ globalThis.fetch = (input, init) => {
                            env={**os.environ, "PRGUARD_API_URL": api}, timeout=45)
         return json.loads(p.stdout)
 
-    link = "https://github.com/fixture/app/pull/7"
+    link = f"https://github.com/{repo}/pull/{args.live_sandbox_pr or 7}"
     assert cli("analyze", link)["code"] == "AUTH_REQUIRED"
     stack.callback(cli, "auth", "logout")
     pending = cli("auth", "login", "--no-browser")
@@ -152,8 +171,30 @@ globalThis.fetch = (input, init) => {
     approved = browser.get(callback, params={"code": "fixture", "state": state})
     assert approved.ok, (approved.status_code, approved.text)
     assert cli("auth", "login") == {"status": "AUTHENTICATED"}
+    if github.live:
+        first = cli("analyze", link)
+        result = first
+        deadline = time.monotonic() + 240
+        while result["status"] in {"PENDING", "RUNNING"} and time.monotonic() < deadline:
+            result = cli("result", str(first["analysisId"]), "--wait", "20")
+        assert result["status"] == "DONE", result
+        assert cli("analyze", link)["analysisId"] == first["analysisId"]
+        actual = json.loads(subprocess.check_output(["gh", "api", f"repos/{repo}/pulls/{args.live_sandbox_pr}"]))
+        assert result["headSha"] == actual["head"]["sha"]
+        files = result["changeEvidence"]["files"]
+        assert len(files) == min(actual["changed_files"], 300)
+        assert sql("SELECT count(*) FROM reviews") == "1"
+        page = browser.get(result["reportUrl"]).text
+        assert result["headSha"][:7] in page
+        if files:
+            assert files[0]["path"] in page
+        print(json.dumps({"pr": link, "sha": result["headSha"], "verdict": result["verdict"],
+                          "files": files, "findings": len(result["findings"]), "reviewRows": 1,
+                          "notes": result["changeEvidence"]["analysisNotes"]}, ensure_ascii=False))
+        return
     assert cli("analyze", "https://example.org/fixture/app/pull/7")["code"] == "INVALID_PR_URL"
     assert cli("analyze", "https://github.com/fixture/missing/pull/7")["code"] == "PROJECT_NOT_CONNECTED"
+    assert cli("analyze", "https://github.com/fixture/app/pull/8")["code"] == "GITHUB_RATE_LIMITED"
     with ThreadPoolExecutor(max_workers=6) as pool:
         copies = list(pool.map(lambda _: cli("analyze", link), range(6)))
     ids = {r["analysisId"] for r in copies}
@@ -161,6 +202,7 @@ globalThis.fetch = (input, init) => {
     first = ids.pop()
     result = cli("result", str(first), "--wait", "20")
     assert result["status"] == "DONE", result
+    assert result["changeEvidence"]["files"] == []
     assert cli("analyze", link)["analysisId"] == first
     assert result["headSha"][:7] in browser.get(result["reportUrl"]).text
     GitHub.sha = "b" * 40
@@ -187,6 +229,7 @@ globalThis.fetch = (input, init) => {
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--java", default="java")
+    parser.add_argument("--live-sandbox-pr", type=int, help="Read an open team sandbox PR via gh; OAuth remains a fixture.")
     for name in ("jar", "web", "cli"):
         parser.add_argument("--" + name, type=Path, required=True)
     with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:

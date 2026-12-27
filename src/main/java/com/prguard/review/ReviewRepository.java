@@ -142,6 +142,24 @@ public class ReviewRepository {
                 .param(projectId).param(number).param(sha).query(Review.class).single();
     }
 
+    /** Small projection for desktop agents; historical reviews can have no stored context. */
+    public Optional<String> changeEvidence(long reviewId) {
+        return jdbc.sql("""
+                        SELECT jsonb_build_object(
+                            'files', context->'files',
+                            'baseSha', context->'baseSha',
+                            'changedMethodCount', CASE WHEN jsonb_typeof(context->'changedMethods') = 'array'
+                                                      THEN jsonb_array_length(context->'changedMethods') END,
+                            'impactedFiles', context #> '{graphImpact,impactedFiles}',
+                            'graphComplete', context #> '{graphImpact,complete}',
+                            'graphMatchesBase', context #> '{graphImpact,baseMatches}',
+                            'analysisNotes', (SELECT jsonb_agg(split_part(note, ': ', 1) ORDER BY seq)
+                                FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(context->'notes') = 'array'
+                                    THEN context->'notes' ELSE '[]'::jsonb END) WITH ORDINALITY AS notes(note, seq))
+                        )::text FROM reviews WHERE id = ? AND jsonb_typeof(context) = 'object'
+                        """).param(reviewId).query(String.class).optional();
+    }
+
     /** 분석 재료 요약 (JSON 문자열). */
     public Optional<String> context(long id) {
         return jdbc.sql("SELECT context::text FROM reviews WHERE id = :id")

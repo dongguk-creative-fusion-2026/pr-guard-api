@@ -50,3 +50,5 @@ python cli/tests/desktop_flow.py --jar build/libs/app.jar --web ../pr-guard-web 
 ```
 
 테스트는 임시 PostgreSQL과 로컬 GitHub 응답을 사용한다. 실제 CLI, OS 자격 증명 저장소, 웹 로그인 콜백, API, 워커를 실행한다. 동시에 같은 PR을 요청한 뒤 SHA를 변경하고, 프로젝트 권한을 회수해 결과 접근을 검사한다.
+
+실제 변경을 검증하려면 위 명령에 `--live-sandbox-pr 25`처럼 현재 열려 있는 팀 샌드박스 PR 번호를 추가한다. 이 모드는 로그인된 GitHub CLI로 해당 저장소를 읽고, 실제 커밋 SHA·변경 파일 수·보고서 표시·두 번째 요청의 리뷰 ID를 대조한다. 로그인 공급자의 응답은 계속 로컬 테스트 값을 사용한다. GitHub 댓글과 원격 테스트 실행은 꺼져 있다.
