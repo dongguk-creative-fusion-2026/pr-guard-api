@@ -20,14 +20,14 @@ public class WebhookService {
 
     private final ProjectRepository projects;
     private final PullRequestRepository pulls;
-    private final PollService poller;
+    private final PullTracker tracker;
     private final ReviewWorker worker;
 
-    public WebhookService(ProjectRepository projects, PullRequestRepository pulls, PollService poller,
+    public WebhookService(ProjectRepository projects, PullRequestRepository pulls, PullTracker tracker,
                           ReviewWorker worker) {
         this.projects = projects;
         this.pulls = pulls;
-        this.poller = poller;
+        this.tracker = tracker;
         this.worker = worker;
     }
 
@@ -60,7 +60,7 @@ public class WebhookService {
         if (!OPEN_ACTIONS.contains(action)) {
             return new WebhookResult("IGNORED", id, pr.number(), "처리하지 않는 동작: " + action);
         }
-        if (!poller.track(id, pr)) {
+        if (!tracker.track(id, pr)) {
             return new WebhookResult("UPDATED", id, pr.number(), null);
         }
         log.info("웹훅 {}/{}#{} {} → 리뷰 대기", owner, name, pr.number(), action);

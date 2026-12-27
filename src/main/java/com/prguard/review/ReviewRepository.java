@@ -30,7 +30,9 @@ public class ReviewRepository {
         return jdbc.sql("""
                         INSERT INTO reviews (project_id, pr_number, head_sha, run, status)
                         VALUES (:projectId, :prNumber, :headSha, 1, 'PENDING')
-                        ON CONFLICT (project_id, pr_number, head_sha, run) DO NOTHING
+                        ON CONFLICT (project_id, pr_number, head_sha, run) DO UPDATE
+                            SET status = 'PENDING', started_at = NULL, finished_at = NULL, error = NULL
+                          WHERE reviews.status = 'SUPERSEDED'
                         """)
                 .param("projectId", projectId)
                 .param("prNumber", prNumber)
@@ -133,6 +135,11 @@ public class ReviewRepository {
                 .param("id", id)
                 .query(Review.class)
                 .optional();
+    }
+
+    public Review basicReview(long projectId, int number, String sha) {
+        return jdbc.sql(SELECT + " WHERE r.project_id = ? AND r.pr_number = ? AND r.head_sha = ? AND r.run = 1")
+                .param(projectId).param(number).param(sha).query(Review.class).single();
     }
 
     /** 분석 재료 요약 (JSON 문자열). */
