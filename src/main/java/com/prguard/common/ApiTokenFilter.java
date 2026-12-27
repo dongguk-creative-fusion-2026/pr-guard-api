@@ -36,7 +36,8 @@ public class ApiTokenFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI().substring(request.getContextPath().length());
-        return !props.enabled() || !path.startsWith("/api/") || OWN_AUTH.matcher(path).matches();
+        return !props.enabled() || !path.startsWith("/api/") || OWN_AUTH.matcher(path).matches()
+                || path.matches("^/api/v1/(auth/(device|token|session)|analyses(/[0-9]+)?)$");
     }
 
     @Override
