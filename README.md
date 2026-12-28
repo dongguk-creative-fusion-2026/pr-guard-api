@@ -93,7 +93,8 @@ ReviewWorker (10초마다) — PENDING 하나를 집어서
   │   │   ├ TestSelector     영향 테스트 선택: 바뀐 메서드를 지나가는 테스트 클래스만 base · head 에서 돌린다 (아래 "영향 테스트 선택")
   │   │   ├ EvidenceService  본문만 바뀐 메서드마다 "base 통과 · head 실패" 증거 테스트 생성 → 러너가 받아 함께 실행
   │   │   ├ HttpProbePlanner 바뀐 컨트롤러 GET 엔드포인트를 base · head 에서 같은 요청으로 호출하는 관측 테스트 (아래 "HTTP 동작 diff")
-  │   │   ├ trace-agent      테스트 중 실제 호출 기록 (호출 횟수 · 간선 · 테스트별로 지나간 함수)
+  │   │   ├ QueryProbePlanner 데이터를 자동으로 채우고 API 를 부르는 관측 테스트 (아래 "쿼리 리뷰")
+  │   │   ├ trace-agent      테스트 중 실제 호출 기록 (호출 횟수 · 간선 · 테스트별로 지나간 함수)과 DB 로 보낸 SQL
   │   │   └ 비교: 회귀(BLOCKER) · 새 테스트 실패 · 증거 테스트로 증명된 동작 변화(MAJOR) · 테스트가 안 지나간 변경(MINOR)
   │   ├ FindingGrounder 근거 확인: 지적마다 코드 인덱스 · git 이력 · 실행 · AI 층에 비춰 본다
   │   │   ├ 인덱스: 결정적 검사가 같은 곳을 지적했나, AI 가 "없다"고 한 이름이 head 에 있나,
@@ -135,6 +136,19 @@ ReviewWorker (10초마다) — PENDING 하나를 집어서
 
 요약이 다른 요청은 다른 관측 테스트와 같이 `EXEC_BEHAVIOR_DIFF`(MAJOR)로 핸들러 메서드에 붙고, PR 화면의 "동작 diff" 카드에 요청마다 base · head 응답이 나온다.
 
+## 쿼리 리뷰
+
+같은 요청 · 테스트가 base 와 head 에서 DB 로 보낸 쿼리를 세어, 이번 PR 때문에 늘어난 것을 지적한다. 코드만 봐서는 알 수 없는 N+1 을 실행해서 잡는다.
+
+1. **임시 DB**: PostgreSQL 이 필요한 레포면 러너가 컨테이너 안에 빈 PostgreSQL 을 띄우고 `SPRING_DATASOURCE_*` 로 연결한다. 레포가 테스트용 DB 를 따로 준비하거나(H2 · HSQLDB · Derby · Testcontainers · 내장 PostgreSQL), 다른 DB 의 `jdbc:` 주소가 설정에 있거나, `@SpringBootApplication` 이 하나가 아니면 켜지 않는다. 띄우지 못하면 레포 설정 그대로 돈다.
+2. **데이터와 요청** (`PrGuardProbeQueryTest`, LLM 없음): 임시 서버에 이 테스트만의 DB 를 만들어 레포 테스트와 섞이지 않게 한다. 컬럼 · 외래키 · enum · CHECK 를 DB 에서, enum 컬럼 · 연관 · 상속은 JPA 엔티티에서 읽어 행을 채우고, 앱에 등록된 핸들러를 하나씩 부른다. 레포의 이름이나 경로를 따로 적은 것은 없다.
+   - 등록 · 수정 · 삭제는 에이전트가 **외부 접속을 막은 동안에만** 부르고(메일 · 결제 · 웹훅이 나가지 않게), 요청마다 데이터를 되돌린다.
+   - Spring MVC 앱이고 `src/main` 이 바뀐 PR 에만 넣는다.
+3. **기록**: trace-agent 가 JDBC 실행을 요청 단위로 모은다 (`TRACE_SQL=on`). 저장할 때 값은 지우고 쿼리 모양만 남긴다 (`test_runs.queries`).
+4. **비교** (`QueryReview`): 값만 다른 같은 쿼리가 5번 이상 반복되고 base 보다 뚜렷이 늘었으면 `EXEC_QUERY_REPEATED_READ` · `EXEC_QUERY_REPEATED_WRITE`(MINOR), 그 밖에 늘어난 것은 `EXEC_QUERY_INCREASE`(INFO). 원래 있던 반복은 지적하지 않는다. MINOR · INFO 라 판정은 바꾸지 않는다.
+5. **비교하지 않는 것**: 한쪽에서 실패한 요청, 응답 코드가 달라진 요청, 이번 PR 이 바꾼 테스트 등은 이유별로 세어 `EXEC_DIFF` 의 `queries.unmeasured` 에 남긴다. 재지 못한 것을 "문제 없음"으로 보이지 않기 위해서다.
+
+한계: 쿼리 수만 보고 실행 시간이나 인덱스는 보지 않는다. 자동으로 만든 본문이 앱의 검사를 통과하지 못하면 그 API 는 재지 못한다. Kafka · Redis 처럼 다른 서버가 있어야 뜨는 앱은 관측 테스트가 돌지 않는다.
 
 ## 기존 코드 충돌
 

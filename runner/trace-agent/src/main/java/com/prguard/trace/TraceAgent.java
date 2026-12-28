@@ -95,6 +95,12 @@ public final class TraceAgent {
                 // 호출 기록은 그대로 둔다
                 System.err.println("[prguard-trace] SQL 기록을 끔: " + e);
             }
+            try {
+                installOffline(inst);
+            } catch (Throwable e) {
+                // prguard.offline.ready 가 없으면 관측 테스트가 쓰기 요청을 보내지 않는다
+                System.err.println("[prguard-trace] 외부 접속 차단을 끔: " + e);
+            }
         }
     }
 
@@ -126,6 +132,51 @@ public final class TraceAgent {
                         .visit(Advice.to(RequestAdvice.class).on(isPublic().and(named("service")).and(takesArguments(2)))))
                 .installOn(inst);
         Runtime.getRuntime().addShutdownHook(new Thread(SqlRecorder::dump, "prguard-sql-dump"));
+    }
+
+    /**
+     * 시스템 속성 prguard.offline 이 true 인 동안 이 컴퓨터 밖으로 나가는 TCP 연결을 막는다. 관측 테스트가 등록 · 수정 · 삭제 API 를
+     * 부를 때 켜서, 앱이 메일 · 결제 · 웹훅 같은 진짜 외부 서비스를 부르지 못하게 한다. 평소에는 아무것도 바꾸지 않는다.
+     */
+    private static void installOffline(Instrumentation inst) {
+        java.util.concurrent.atomic.AtomicReference<Throwable> failed = new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.Set<String> done = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        String[] types = {"java.net.Socket", "sun.nio.ch.SocketChannelImpl", "sun.nio.ch.AsynchronousSocketChannelImpl"};
+        java.lang.instrument.ClassFileTransformer transformer = new AgentBuilder.Default().disableClassFormatChanges()
+                .with(AgentBuilder.RedefinitionStrategy.RETRANSFORMATION)
+                .with(new AgentBuilder.Listener.Adapter() {
+                    @Override
+                    public void onTransformation(net.bytebuddy.description.type.TypeDescription type, ClassLoader loader,
+                                                 net.bytebuddy.utility.JavaModule module, boolean loaded,
+                                                 net.bytebuddy.dynamic.DynamicType dynamicType) {
+                        done.add(type.getName());
+                    }
+
+                    @Override
+                    public void onError(String type, ClassLoader loader, net.bytebuddy.utility.JavaModule module,
+                                        boolean loaded, Throwable error) {
+                        failed.set(error);
+                    }
+                })
+                .ignore(net.bytebuddy.matcher.ElementMatchers.none())
+                .type(namedOneOf(types))
+                .transform((builder, type, loader, module, domain) -> builder
+                        .visit(Advice.to(ConnectAdvice.class).on(isPublic().and(named("connect"))
+                                .and(takesArgument(0, java.net.SocketAddress.class)))))
+                .installOn(inst);
+        for (String type : types) {
+            try {
+                Class.forName(type);
+            } catch (ClassNotFoundException e) {
+                failed.set(e);
+            }
+        }
+        // 세 클래스는 이미 바뀌었다. 남겨 두면 다른 클래스를 읽을 때마다 거쳐 가 앱이 느리게 뜬다
+        inst.removeTransformer(transformer);
+        if (failed.get() != null || done.size() < types.length) {
+            throw new IllegalStateException("바꾼 클래스 " + done, failed.get());
+        }
+        System.setProperty("prguard.offline.ready", "true");
     }
 
     /** 기록기(Recorder · SqlRecorder)와 그 안쪽 클래스만 담은 임시 jar */
@@ -161,6 +212,22 @@ public final class TraceAgent {
             }
         }
         return false;
+    }
+
+    /** 소켓 연결. JDK 클래스 안에 들어가므로 JDK 타입만 쓴다 */
+    public static final class ConnectAdvice {
+
+        private ConnectAdvice() {
+        }
+
+        @Advice.OnMethodEnter
+        public static void enter(@Advice.Argument(0) java.net.SocketAddress address) throws java.io.IOException {
+            if (Boolean.getBoolean("prguard.offline") && address instanceof java.net.InetSocketAddress
+                    && (((java.net.InetSocketAddress) address).isUnresolved()
+                    || !((java.net.InetSocketAddress) address).getAddress().isLoopbackAddress())) {
+                throw new java.net.ConnectException("PR Guard: 자동 요청 중에는 외부 접속을 막습니다");
+            }
+        }
     }
 
     /** 각 메서드 앞뒤에 끼워 넣는 코드 */

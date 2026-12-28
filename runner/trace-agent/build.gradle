@@ -31,7 +31,7 @@ shadowJar {
     // 테스트 쪽(Mockito 등)의 ByteBuddy 와 섞이지 않게 패키지를 바꾼다
     relocate 'net.bytebuddy', 'com.prguard.trace.shaded.bytebuddy'
     manifest {
-        attributes('Premain-Class': 'com.prguard.trace.TraceAgent', 'Can-Retransform-Classes': 'false')
+        attributes('Premain-Class': 'com.prguard.trace.TraceAgent', 'Can-Retransform-Classes': 'true')
     }
 }
 

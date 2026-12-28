@@ -4,6 +4,9 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.lang.reflect.WildcardType;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -21,6 +24,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -39,6 +43,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.DefaultParameterNameDiscoverer;
 import org.springframework.core.MethodParameter;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -46,13 +52,15 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ValueConstants;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.method.HandlerMethod;
 
 /**
- * PR Guard 쿼리 리뷰: 테이블 구조를 읽어 데이터를 채우고 조회(GET) API 를 한 번씩 부른다. 판정하지 않는다.
+ * PR Guard 쿼리 리뷰: 테이블 구조를 읽어 데이터를 채우고 API 를 한 번씩 부른다. 판정하지 않는다.
+ * 등록 · 수정 · 삭제는 에이전트가 외부 접속을 막고 있을 때만 부르고, 부를 때마다 데이터를 되돌린다.
  * 실행된 SQL 은 호출 기록 에이전트가 남기고, base 와 head 의 기록을 PR Guard 가 비교한다.
  *
  * 러너가 띄운 임시 PostgreSQL 에서만 돈다. 레포의 테스트가 데이터에 영향받지 않게 이 테스트만의 DB 를 따로 만든다.
@@ -82,7 +90,7 @@ class PrGuardProbeQueryTest {
     }
 
     @Test
-    @Timeout(value = 150, unit = TimeUnit.SECONDS)
+    @Timeout(value = 200, unit = TimeUnit.SECONDS)
     void queries() throws Exception {
         List<String> log = new ArrayList<>();
         try {
@@ -94,8 +102,20 @@ class PrGuardProbeQueryTest {
                     return;
                 }
                 seed.fill(c, new Entities(context));
+                request(targets("GET"), "조회", seed, null, log);
+                if (Boolean.getBoolean("prguard.offline.ready")) {
+                    System.setProperty("prguard.offline", "true");
+                    try {
+                        request(targets("POST", "PUT", "PATCH", "DELETE"), "등록 · 수정 · 삭제", seed, new Snapshot(c, seed), log);
+                        // 응답한 뒤에 따로 보내는 것까지 막는다
+                        Thread.sleep(1000);
+                    } finally {
+                        System.clearProperty("prguard.offline");
+                    }
+                } else {
+                    log.add("등록 · 수정 · 삭제 API 는 부르지 않음: 외부 접속을 막을 수 없음");
+                }
             }
-            request(seed, log);
         } finally {
             write(log);
         }
@@ -103,16 +123,21 @@ class PrGuardProbeQueryTest {
 
     // ── 요청 ─────────────────────────────────────────────────────────
 
-    private record Target(String path, HandlerMethod handler, boolean changed) {
+    private record Target(String method, String path, HandlerMethod handler, boolean changed) {
+
+        @Override
+        public String toString() {
+            return method + " " + path;
+        }
     }
 
-    private void request(Seed seed, List<String> log) {
+    /** @param snapshot 요청마다 되돌릴 데이터. 데이터를 바꾸지 않는 요청이면 null */
+    private void request(List<Target> targets, String kind, Seed seed, Snapshot snapshot, List<String> log) throws SQLException {
         MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).build();
         Login login = new Login(context, seed);
         Map<Integer, Integer> statuses = new LinkedHashMap<>();
         List<String> problems = new ArrayList<>();
         long deadline = System.currentTimeMillis() + MAX_MILLIS;
-        List<Target> targets = targets();
         int sent = 0;
         for (Target t : targets) {
             if (sent >= MAX_REQUESTS || System.currentTimeMillis() > deadline) {
@@ -121,7 +146,7 @@ class PrGuardProbeQueryTest {
             sent++;
             int status;
             try {
-                MockHttpServletRequestBuilder request = build(t, seed);
+                MockHttpServletRequestBuilder request = build(t, seed, context);
                 Object user = login.apply();
                 if (user instanceof java.security.Principal principal) {
                     request.principal(principal);
@@ -133,21 +158,24 @@ class PrGuardProbeQueryTest {
                     cause = cause.getCause();
                 }
                 status = 500;
-                problems.add("  " + t.path() + ": " + cause.getClass().getSimpleName() + " " + cut(cause.getMessage()));
+                problems.add("  " + t + ": " + cause.getClass().getSimpleName() + " " + cut(cause.getMessage()));
             } finally {
                 login.clear();
             }
+            if (snapshot != null) {
+                snapshot.restore();
+            }
             statuses.merge(status, 1, Integer::sum);
-            if (status >= 400 && (problems.isEmpty() || !problems.get(problems.size() - 1).startsWith("  " + t.path() + ":"))) {
-                problems.add("  " + t.path() + ": " + status);
+            if (status >= 400 && (problems.isEmpty() || !problems.get(problems.size() - 1).startsWith("  " + t + ":"))) {
+                problems.add("  " + t + ": " + status);
             }
         }
-        log.add("조회 API " + targets.size() + "개 중 " + sent + "개 호출, 응답 코드별 " + statuses);
+        log.add(kind + " API " + targets.size() + "개 중 " + sent + "개 호출, 응답 코드별 " + statuses);
         log.addAll(problems.subList(0, Math.min(problems.size(), 30)));
     }
 
-    /** 앱이 실제로 등록한 GET 핸들러. 프레임워크 · 문서 도구가 등록한 것은 뺀다 */
-    private List<Target> targets() {
+    /** 앱이 실제로 등록한 핸들러 중 이 HTTP 메서드를 받는 것. 프레임워크 · 문서 도구가 등록한 것은 뺀다 */
+    private List<Target> targets(String... wanted) {
         List<Target> out = new ArrayList<>();
         if (!context.containsBean("requestMappingHandlerMapping")) {
             return out;
@@ -166,7 +194,17 @@ class PrGuardProbeQueryTest {
                 continue;
             }
             Object methods = invoke(invoke(e.getKey(), "getMethodsCondition"), "getMethods");
-            if (!(methods instanceof Collection<?> ms) || !ms.isEmpty() && ms.stream().noneMatch(x -> x.toString().equals("GET"))) {
+            if (!(methods instanceof Collection<?> ms)) {
+                continue;
+            }
+            // 메서드를 적지 않은 핸들러는 조회로 본다
+            Set<String> accepted = new HashSet<>();
+            ms.forEach(x -> accepted.add(x.toString()));
+            if (accepted.isEmpty()) {
+                accepted.add("GET");
+            }
+            String method = List.of(wanted).stream().filter(accepted::contains).findFirst().orElse(null);
+            if (method == null) {
                 continue;
             }
             Object patterns = invoke(e.getKey(), "getPatternValues");
@@ -175,24 +213,34 @@ class PrGuardProbeQueryTest {
             }
             boolean changed = CHANGED.contains(type + "#" + handler.getMethod().getName());
             ps.stream().map(String::valueOf).filter(p -> !p.contains("*")).sorted().findFirst()
-                    .ifPresent(p -> out.add(new Target(p.isEmpty() ? "/" : p, handler, changed)));
+                    .ifPresent(p -> out.add(new Target(method, p.isEmpty() ? "/" : p, handler, changed)));
         }
-        out.sort(Comparator.comparing((Target t) -> !t.changed()).thenComparing(Target::path)
+        out.sort(Comparator.comparing((Target t) -> !t.changed()).thenComparing(Target::path).thenComparing(Target::method)
                 .thenComparing(t -> t.handler().getMethod().toString()));
         return out;
     }
 
     private static final Pattern VARIABLE = Pattern.compile("\\{([^/{}:]+)(?::(?:[^{}]|\\{[^{}]*})*)?}");
 
-    private static MockHttpServletRequestBuilder build(Target t, Seed seed) {
+    private static MockHttpServletRequestBuilder build(Target t, Seed seed, WebApplicationContext context) {
         Map<String, Class<?>> types = new HashMap<>();
         Map<String, String> params = new LinkedHashMap<>();
         DefaultParameterNameDiscoverer names = new DefaultParameterNameDiscoverer();
         String owner = segmentBefore(t.path(), t.path().length());
+        String body = null;
         for (MethodParameter p : t.handler().getMethodParameters()) {
             p.initParameterNameDiscovery(names);
             PathVariable path = p.getParameterAnnotation(PathVariable.class);
             RequestParam query = p.getParameterAnnotation(RequestParam.class);
+            if (p.hasParameterAnnotation(RequestBody.class)) {
+                body = new Body(seed, owner, context).json(p.getNestedGenericParameterType(), p.getParameterName(), 0);
+                continue;
+            }
+            if (path == null && query == null && !t.method().equals("GET") && Body.structured(p.getParameterType())) {
+                // 화면 폼으로 받는 객체
+                params.putAll(new Body(seed, owner, context).form(p.getParameterType()));
+                continue;
+            }
             if (path != null) {
                 types.put(first(path.value(), path.name(), p.getParameterName()), p.getParameterType());
             } else if (query != null ? query.required() && query.defaultValue().equals(ValueConstants.DEFAULT_NONE)
@@ -216,10 +264,195 @@ class PrGuardProbeQueryTest {
         while (m.find()) {
             values.add(seed.value(m.group(1), segmentBefore(t.path(), m.start()), types.getOrDefault(m.group(1), Object.class)));
         }
-        MockHttpServletRequestBuilder request = MockMvcRequestBuilders.get(VARIABLE.matcher(t.path()).replaceAll("{$1}"),
-                values.toArray());
+        MockHttpServletRequestBuilder request = MockMvcRequestBuilders.request(HttpMethod.valueOf(t.method()),
+                VARIABLE.matcher(t.path()).replaceAll("{$1}"), values.toArray());
+        if (body != null) {
+            request.contentType(MediaType.APPLICATION_JSON).content(body);
+        }
         params.forEach((k, v) -> request.param(k, v));
         return request;
+    }
+
+    /** 요청 본문. 받는 타입의 필드를 보고 채운다 */
+    private static final class Body {
+
+        /** 목록은 한 건씩 처리하는지 드러날 만큼 넣는다 */
+        private static final int ITEMS = 6;
+        private static final int MAX_DEPTH = 4;
+
+        private final Seed seed;
+        private final String owner;
+        private final boolean snake;
+
+        Body(Seed seed, String owner, WebApplicationContext context) {
+            this.seed = seed;
+            this.owner = owner;
+            String naming = context.getEnvironment().getProperty("spring.jackson.property-naming-strategy", "");
+            this.snake = naming.toUpperCase(Locale.ROOT).contains("SNAKE");
+        }
+
+        /** 앱이 만든 객체 타입인가 */
+        static boolean structured(Class<?> type) {
+            String name = type.getName();
+            return !type.isPrimitive() && !type.isEnum() && !type.isArray() && !type.isInterface() && !type.isAnnotation()
+                    && !name.matches("(java|javax|jakarta|kotlin|org\\.springframework|org\\.hibernate|tools\\.jackson|com\\.fasterxml)\\..*");
+        }
+
+        String json(Type type, String name, int depth) {
+            return json(type, name, new Annotation[0], depth, 0);
+        }
+
+        private String json(Type type, String name, Annotation[] rules, int depth, int index) {
+            Class<?> raw = raw(type);
+            if (Collection.class.isAssignableFrom(raw) || raw.isArray()) {
+                Type item = raw.isArray() ? raw.getComponentType() : argument(type);
+                List<String> items = new ArrayList<>();
+                // 자기 자신을 담는 목록이 끝없이 커지지 않게
+                for (int i = 0; i < (depth >= MAX_DEPTH ? 0 : depth == 0 || depth == 1 ? ITEMS : 1); i++) {
+                    items.add(json(item, singular(name), new Annotation[0], depth + 1, i));
+                }
+                return "[" + String.join(",", items) + "]";
+            }
+            if (Map.class.isAssignableFrom(raw) || raw == Object.class) {
+                return "{}";
+            }
+            if (structured(raw)) {
+                if (depth >= MAX_DEPTH) {
+                    return "null";
+                }
+                List<String> out = new ArrayList<>();
+                for (Field f : fields(raw)) {
+                    out.add(quote(jsonName(f)) + ":" + json(f.getGenericType(), f.getName(), f.getAnnotations(), depth + 1, index));
+                }
+                return "{" + String.join(",", out) + "}";
+            }
+            String value = scalar(raw, name, rules, index);
+            boolean bare = raw.isPrimitive() && raw != char.class || Number.class.isAssignableFrom(raw) || raw == Boolean.class;
+            return value == null ? "null" : bare ? value : quote(value);
+        }
+
+        Map<String, String> form(Class<?> type) {
+            Map<String, String> out = new LinkedHashMap<>();
+            for (Field f : fields(type)) {
+                if (!structured(f.getType()) && !Collection.class.isAssignableFrom(f.getType())
+                        && !Map.class.isAssignableFrom(f.getType()) && !f.getName().equals("id")) {
+                    String v = scalar(f.getType(), f.getName(), f.getAnnotations(), 0);
+                    if (v != null) {
+                        out.put(f.getName(), v);
+                    }
+                }
+            }
+            return out;
+        }
+
+        private static List<Field> fields(Class<?> type) {
+            List<Field> out = new ArrayList<>();
+            for (Class<?> c = type; c != null && structured(c); c = c.getSuperclass()) {
+                for (Field f : c.getDeclaredFields()) {
+                    if (!Modifier.isStatic(f.getModifiers()) && !Modifier.isTransient(f.getModifiers()) && !f.isSynthetic()
+                            && rule(f.getAnnotations(), "JsonIgnore") == null) {
+                        out.add(f);
+                    }
+                }
+            }
+            return out;
+        }
+
+        private String jsonName(Field f) {
+            Object declared = invoke(rule(f.getAnnotations(), "JsonProperty"), "value");
+            if (declared != null && !declared.toString().isEmpty()) {
+                return declared.toString();
+            }
+            return snake ? f.getName().replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT) : f.getName();
+        }
+
+        private String scalar(Class<?> type, String name, Annotation[] rules, int index) {
+            if (type.isEnum()) {
+                return ((Enum<?>) type.getEnumConstants()[0]).name();
+            }
+            boolean number = type.isPrimitive() && type != boolean.class && type != char.class || Number.class.isAssignableFrom(type);
+            if (type == UUID.class || number || type == String.class) {
+                // 다른 데이터를 가리키는 값이면 실제로 있는 행을
+                String key = seed.reference(name, owner, index);
+                if (key != null && (!number || key.matches("-?\\d+"))) {
+                    return key;
+                }
+            }
+            if (number) {
+                long min = Math.max(1, limit(rules, "Min", "DecimalMin", 1));
+                return String.valueOf(Math.min(min, limit(rules, "Max", "DecimalMax", Long.MAX_VALUE)));
+            }
+            if (type == String.class) {
+                Annotation size = rule(rules, "Size") != null ? rule(rules, "Size") : rule(rules, "Length");
+                int min = invoke(size, "min") instanceof Integer n ? n : 0;
+                int max = invoke(size, "max") instanceof Integer n ? n : 1000;
+                // 넣어 둔 행과 겹치지 않게
+                String low = name.toLowerCase(Locale.ROOT);
+                String value = rule(rules, "Email") != null || low.contains("mail") ? "new" + index + "@example.com"
+                        : low.contains("password") || low.contains("pwd") ? "Passw0rd!" + index
+                        : low.contains("phone") || low.contains("mobile") || low.contains("telephone") ? "019000000" + index
+                        : low.contains("url") || low.contains("link") ? "https://example.com/new" + index
+                        : low.endsWith("date") ? LocalDate.now().toString() : "new" + index + name;
+                while (value.length() < min) {
+                    value += "x";
+                }
+                return value.length() > max ? value.substring(0, max) : value;
+            }
+            if (type == UUID.class) {
+                return new UUID(0, index + 1).toString();
+            }
+            if (type == boolean.class || type == Boolean.class) {
+                return "true";
+            }
+            boolean past = rule(rules, "Past") != null || rule(rules, "PastOrPresent") != null || name.toLowerCase(Locale.ROOT).contains("birth");
+            LocalDateTime time = LocalDateTime.now().withNano(0).plusDays(past ? -30 : 1);
+            return switch (type.getSimpleName()) {
+                case "LocalDate" -> time.toLocalDate().toString();
+                case "LocalDateTime" -> time.toString();
+                case "LocalTime" -> time.toLocalTime().toString();
+                case "Instant", "OffsetDateTime", "ZonedDateTime", "Date" -> time + "Z";
+                case "YearMonth" -> time.toString().substring(0, 7);
+                case "Character", "char" -> "a";
+                default -> null;
+            };
+        }
+
+        private static long limit(Annotation[] rules, String name, String decimal, long fallback) {
+            Annotation rule = rule(rules, name) != null ? rule(rules, name) : rule(rules, decimal);
+            try {
+                Object value = invoke(rule, "value");
+                return value == null ? fallback : new BigDecimal(value.toString()).longValue();
+            } catch (NumberFormatException e) {
+                return fallback;
+            }
+        }
+
+        private static Annotation rule(Annotation[] annotations, String name) {
+            for (Annotation a : annotations) {
+                if (a.annotationType().getSimpleName().equals(name)) {
+                    return a;
+                }
+            }
+            return null;
+        }
+
+        private static Class<?> raw(Type type) {
+            return type instanceof Class<?> c ? c : type instanceof ParameterizedType p ? raw(p.getRawType())
+                    : type instanceof WildcardType w ? raw(w.getUpperBounds()[0]) : Object.class;
+        }
+
+        private static Type argument(Type type) {
+            return type instanceof ParameterizedType p && p.getActualTypeArguments().length > 0 ? p.getActualTypeArguments()[0] : Object.class;
+        }
+
+        /** itemIds → itemId */
+        private static String singular(String name) {
+            return name != null && name.endsWith("s") ? name.substring(0, name.length() - 1) : name;
+        }
+
+        private static String quote(String s) {
+            return '"' + s.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
+        }
     }
 
     /** /api/posts/{id}/comments 에서 {id} 앞의 posts */
@@ -324,6 +557,8 @@ class PrGuardProbeQueryTest {
         boolean notNull;
         /** DB 가 스스로 채운다 (identity · 계산 컬럼 · 기본값) */
         boolean automatic;
+        /** 계산 컬럼이라 직접 넣을 수 없다 */
+        boolean generated;
         boolean key;
         int modifier;
         List<String> allowed;
@@ -403,7 +638,7 @@ class PrGuardProbeQueryTest {
                     select c.oid::text, n.nspname, c.relname, a.attname, format_type(a.atttypid, a.atttypmod),
                            coalesce(b.typname, t.typname), coalesce(b.oid, t.oid)::text, t.typcategory = 'A',
                            a.attnotnull or t.typnotnull, a.attidentity <> '' or a.attgenerated <> '' or a.atthasdef,
-                           case when t.typtype = 'd' then t.typtypmod else a.atttypmod end
+                           case when t.typtype = 'd' then t.typtypmod else a.atttypmod end, a.attgenerated <> ''
                     from pg_class c
                     join pg_namespace n on n.oid = c.relnamespace
                     join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
@@ -427,6 +662,7 @@ class PrGuardProbeQueryTest {
                 col.notNull = r.getBoolean(9);
                 col.automatic = r.getBoolean(10);
                 col.modifier = r.getInt(11);
+                col.generated = r.getBoolean(12);
                 t.columns.put(col.name, col);
             });
             query(c, """
@@ -737,6 +973,22 @@ class PrGuardProbeQueryTest {
             return found;
         }
 
+        /** 본문의 itemId · categoryCode 처럼 다른 테이블을 가리키는 이름이나 외래키 컬럼 이름이면 그 테이블의 index 번째 기본키. 아니면 null */
+        String reference(String name, String owner, int index) {
+            String stem = name == null ? "" : name.replaceFirst("(?i)_?(id|no|seq|idx|uuid|code|key|pk)$", "");
+            Table t = stem.isEmpty() || stem.equals(name) ? null : find(stem);
+            for (Table own : t != null ? List.<Table>of() : tables.values()) {
+                // authorId 처럼 테이블 이름과 다르면 그 이름의 컬럼이 가리키는 테이블
+                for (Reference r : own.references) {
+                    if (r.columns().size() == 1 && plainName(r.columns().keySet().iterator().next()).equals(plainName(name))) {
+                        t = tables.get(r.table());
+                    }
+                }
+            }
+            return t == null || t.rows.isEmpty() || t.keys.size() != 1 ? null
+                    : t.rows.get(index % t.rows.size()).get(t.keys.get(0));
+        }
+
         private String lookup(String name, String owner) {
             Table own = find(owner);
             if (name.matches("(?i)id|no|seq|idx|uuid|key|pk")) {
@@ -784,6 +1036,58 @@ class PrGuardProbeQueryTest {
                 }
             }
             return new ArrayList<>(out);
+        }
+    }
+
+    /** 쓰기 요청 하나가 다음 요청에 영향을 주지 않게, 채워 둔 데이터를 복사해 두고 되돌린다 */
+    private static final class Snapshot {
+
+        private static final String COPY = "prguard_copy";
+
+        private final Connection connection;
+        private final String restore;
+
+        Snapshot(Connection c, Seed seed) throws SQLException {
+            this.connection = c;
+            StringBuilder sql = new StringBuilder("begin; set local session_replication_role = replica; ");
+            List<String> names = new ArrayList<>();
+            try (Statement s = c.createStatement()) {
+                s.execute("create schema " + COPY);
+                int n = 0;
+                StringBuilder inserts = new StringBuilder();
+                for (Table t : seed.tables.values()) {
+                    String copy = COPY + ".t" + n++;
+                    s.execute("create table " + copy + " as select * from " + t.id);
+                    List<String> columns = t.columns.values().stream().filter(x -> !x.generated).map(x -> id(x.name)).toList();
+                    if (!columns.isEmpty()) {
+                        inserts.append("insert into ").append(t.id).append(" (").append(String.join(", ", columns))
+                                .append(") overriding system value select ").append(String.join(", ", columns))
+                                .append(" from ").append(copy).append("; ");
+                    }
+                    names.add(t.id);
+                }
+                if (!names.isEmpty()) {
+                    sql.append("truncate ").append(String.join(", ", names)).append(" cascade; ").append(inserts);
+                }
+            }
+            query(c, "select format('%I.%I', schemaname, sequencename), coalesce(last_value, start_value), last_value is not null"
+                    + " from pg_sequences where schemaname <> '" + COPY + "'", r -> sql.append("select setval('")
+                    .append(r.getString(1).replace("'", "''")).append("', ").append(r.getLong(2)).append(", ")
+                    .append(r.getBoolean(3)).append("); "));
+            this.restore = sql.append("commit").toString();
+        }
+
+        void restore() throws SQLException {
+            try (Statement s = connection.createStatement()) {
+                // 앱이 응답 뒤에도 잡고 있는 잠금을 끝없이 기다리지 않는다
+                s.execute("set lock_timeout = '10s'");
+                s.execute(restore);
+            } catch (SQLException e) {
+                try (Statement s = connection.createStatement()) {
+                    s.execute("rollback");
+                }
+                throw e;
+            }
         }
     }
 
