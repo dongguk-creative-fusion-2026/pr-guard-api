@@ -15,6 +15,15 @@ tasks.withType(JavaCompile).configureEach { options.release = 17 }
 
 dependencies {
     implementation 'net.bytebuddy:byte-buddy:1.17.5'
+
+    testImplementation platform('org.junit:junit-bom:5.12.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    // 에이전트를 붙인 JVM 에서 실제로 돌려 볼 드라이버 · 커넥션 풀 · 서블릿
+    testImplementation 'com.h2database:h2:2.3.232'
+    testImplementation 'com.zaxxer:HikariCP:5.1.0'
+    testImplementation 'jakarta.servlet:jakarta.servlet-api:6.0.0'
+    testImplementation 'com.fasterxml.jackson.core:jackson-databind:2.18.3'
 }
 
 shadowJar {
@@ -24,4 +33,11 @@ shadowJar {
     manifest {
         attributes('Premain-Class': 'com.prguard.trace.TraceAgent', 'Can-Retransform-Classes': 'false')
     }
+}
+
+// 만든 jar 를 -javaagent 로 붙인 JVM 을 띄워 확인한다
+tasks.named('test') {
+    useJUnitPlatform()
+    dependsOn shadowJar
+    systemProperty 'agent.jar', shadowJar.archiveFile.get().asFile.absolutePath
 }
