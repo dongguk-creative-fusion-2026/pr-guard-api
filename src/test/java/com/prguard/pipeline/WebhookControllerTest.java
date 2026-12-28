@@ -33,7 +33,7 @@ class WebhookControllerTest {
 
     private final ProjectRepository projects = mock(ProjectRepository.class);
     private final PullRequestRepository pulls = mock(PullRequestRepository.class);
-    private final PollService poller = mock(PollService.class);
+    private final PullTracker tracker = mock(PullTracker.class);
     private final ReviewWorker worker = mock(ReviewWorker.class);
     private MockMvc mvc;
 
@@ -44,7 +44,7 @@ class WebhookControllerTest {
     }
 
     private MockMvc mvc(String secret) {
-        WebhookService service = new WebhookService(projects, pulls, poller, worker);
+        WebhookService service = new WebhookService(projects, pulls, tracker, worker);
         return MockMvcBuilders
                 .standaloneSetup(new WebhookController(new WebhookProperties(secret), service, new ObjectMapper()))
                 .setControllerAdvice(new GlobalExceptionHandler())
@@ -77,20 +77,20 @@ class WebhookControllerTest {
 
     @Test
     void newCommit_queuesReviewAndWakesWorker() throws Exception {
-        when(poller.track(eq(7L), any())).thenReturn(true);
+        when(tracker.track(eq(7L), any())).thenReturn(true);
 
         signed("pull_request", pullRequest("synchronize", "abc1234"))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.outcome").value("QUEUED"))
                 .andExpect(jsonPath("$.prNumber").value(3));
 
-        verify(poller).track(eq(7L), any(GitHubPull.class));
+        verify(tracker).track(eq(7L), any(GitHubPull.class));
         verify(worker).wake();
     }
 
     @Test
     void sameCommit_onlyUpdatesPull_noWake() throws Exception {
-        when(poller.track(eq(7L), any())).thenReturn(false);
+        when(tracker.track(eq(7L), any())).thenReturn(false);
 
         signed("pull_request", pullRequest("edited", "abc1234"))
                 .andExpect(status().isAccepted())
@@ -106,7 +106,7 @@ class WebhookControllerTest {
                 .andExpect(jsonPath("$.outcome").value("CLOSED"));
 
         verify(pulls).close(7L, 3);
-        verify(poller, never()).track(anyLong(), any());
+        verify(tracker, never()).track(anyLong(), any());
     }
 
     @Test
@@ -117,7 +117,7 @@ class WebhookControllerTest {
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.outcome").value("IGNORED"));
 
-        verifyNoInteractions(poller, worker);
+        verifyNoInteractions(tracker, worker);
     }
 
     @Test
@@ -130,7 +130,7 @@ class WebhookControllerTest {
         signed("pull_request", pullRequest("labeled", "abc1234"))
                 .andExpect(jsonPath("$.outcome").value("IGNORED"));
 
-        verifyNoInteractions(poller, worker);
+        verifyNoInteractions(tracker, worker);
         verify(pulls, never()).close(anyLong(), anyInt());
     }
 
@@ -150,7 +150,7 @@ class WebhookControllerTest {
         send(mvc, "pull_request", tampered, WebhookSignature.header(SECRET, body.getBytes(StandardCharsets.UTF_8)))
                 .andExpect(status().isUnauthorized());
 
-        verifyNoInteractions(projects, pulls, poller, worker);
+        verifyNoInteractions(projects, pulls, tracker, worker);
     }
 
     @Test
@@ -161,7 +161,7 @@ class WebhookControllerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("WEBHOOK_DISABLED"));
 
-        verifyNoInteractions(projects, pulls, poller, worker);
+        verifyNoInteractions(projects, pulls, tracker, worker);
     }
 
     @Test

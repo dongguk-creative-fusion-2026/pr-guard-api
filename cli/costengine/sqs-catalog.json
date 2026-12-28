@@ -1,0 +1,1315 @@
+{
+  "metadata": {
+    "region": "us-east-1",
+    "currency": "USD",
+    "pricing_model": "on-demand-linux",
+    "updated": "2026-12-23",
+    "last_updated": "2026-12-23T21:33:04Z",
+    "source": "aws-price-list-api",
+    "regions_included": [
+      "af-south-1",
+      "ap-east-1",
+      "ap-east-2",
+      "ap-northeast-1",
+      "ap-northeast-2",
+      "ap-northeast-3",
+      "ap-south-1",
+      "ap-south-2",
+      "ap-southeast-1",
+      "ap-southeast-2",
+      "ap-southeast-3",
+      "ap-southeast-4",
+      "ap-southeast-5",
+      "ap-southeast-6",
+      "ap-southeast-7",
+      "ca-central-1",
+      "ca-west-1",
+      "eu-central-1",
+      "eu-central-2",
+      "eu-north-1",
+      "eu-south-1",
+      "eu-south-2",
+      "eu-west-1",
+      "eu-west-2",
+      "eu-west-3",
+      "il-central-1",
+      "me-central-1",
+      "me-south-1",
+      "mx-central-1",
+      "sa-east-1",
+      "sa-west-1",
+      "us-east-1",
+      "us-east-2",
+      "us-west-1",
+      "us-west-2"
+    ],
+    "special_regions_excluded": [
+      "cn-north-1",
+      "cn-northwest-1",
+      "us-gov-east-1",
+      "us-gov-west-1"
+    ]
+  },
+  "regions": {
+    "af-south-1": {
+      "ec2_hourly": {
+        "c5.12xlarge": 2.736
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.1309
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.0018
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.03
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4.76e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4.76e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 4.3e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 4.2e-07
+          }
+        ]
+      }
+    },
+    "ap-east-1": {
+      "ec2_hourly": {
+        "c5.12xlarge": 2.592
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.132
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.002
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.027
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.8e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.5e-07
+          }
+        ]
+      }
+    },
+    "ap-east-2": {
+      "ec2_hourly": {
+        "c6g.12xlarge": 1.849
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.108
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.002
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0245
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 3.6e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 3.6e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.15e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 2.88e-07
+          }
+        ]
+      }
+    },
+    "ap-northeast-1": {
+      "ec2_hourly": {
+        "c4.2xlarge": 0.504
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.12
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.002
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0272
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.5e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.2e-07
+          }
+        ]
+      }
+    },
+    "ap-northeast-2": {
+      "ec2_hourly": {
+        "c4.2xlarge": 0.454
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.114
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.002
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0272
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.5e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.2e-07
+          }
+        ]
+      }
+    },
+    "ap-northeast-3": {
+      "ec2_hourly": {
+        "c4.2xlarge": 0.504
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.12
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.002
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0272
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.9e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.8e-07
+          }
+        ]
+      }
+    },
+    "ap-south-1": {
+      "ec2_hourly": {
+        "c4.2xlarge": 0.4
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.114
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.002
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0272
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.5e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.2e-07
+          }
+        ]
+      }
+    },
+    "ap-south-2": {
+      "ec2_hourly": {
+        "c5.12xlarge": 2.04
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.114
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.002
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0272
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.5e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.2e-07
+          }
+        ]
+      }
+    },
+    "ap-southeast-1": {
+      "ec2_hourly": {
+        "c4.2xlarge": 0.462
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.12
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.002
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0272
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.5e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.2e-07
+          }
+        ]
+      }
+    },
+    "ap-southeast-2": {
+      "ec2_hourly": {
+        "c4.2xlarge": 0.522
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.12
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.002
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0272
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.5e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.2e-07
+          }
+        ]
+      }
+    },
+    "ap-southeast-3": {
+      "ec2_hourly": {
+        "c5.12xlarge": 2.352
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.12
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.002
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0272
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.5e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.2e-07
+          }
+        ]
+      }
+    },
+    "ap-southeast-4": {
+      "ec2_hourly": {
+        "c5.12xlarge": 2.664
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.12
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.002
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0272
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.5e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.2e-07
+          }
+        ]
+      }
+    },
+    "ap-southeast-5": {
+      "ec2_hourly": {
+        "c6g.12xlarge": 1.5994
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.108
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.0018
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0245
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 3.4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 3.4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 2.7e-07
+          }
+        ]
+      }
+    },
+    "ap-southeast-6": {
+      "ec2_hourly": {
+        "c6g.12xlarge": 2.2378
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.126
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.0021
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.02856
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4.2e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4.2e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.675e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.36e-07
+          }
+        ]
+      }
+    },
+    "ap-southeast-7": {
+      "ec2_hourly": {
+        "c6g.12xlarge": 1.5994
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.108
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.0018
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0245
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 3.4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 3.4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 2.7e-07
+          }
+        ]
+      }
+    },
+    "ca-central-1": {
+      "ec2_hourly": {
+        "c4.2xlarge": 0.438
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.11
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.0018
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0272
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.4e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.1e-07
+          }
+        ]
+      }
+    },
+    "ca-west-1": {
+      "ec2_hourly": {
+        "c5.12xlarge": 2.232
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.11
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.0018
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0272
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.4e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.1e-07
+          }
+        ]
+      }
+    },
+    "eu-central-1": {
+      "ec2_hourly": {
+        "c4.2xlarge": 0.454
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.119
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.0018
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0266
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.6e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.2e-07
+          }
+        ]
+      }
+    },
+    "eu-central-2": {
+      "ec2_hourly": {
+        "c5.12xlarge": 2.561
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.143
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.00198
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0295
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4.4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4.4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.6e-07
+          }
+        ]
+      }
+    },
+    "eu-north-1": {
+      "ec2_hourly": {
+        "c5.12xlarge": 2.184
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.1045
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.00099
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.025
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.6e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.2e-07
+          }
+        ]
+      }
+    },
+    "eu-south-1": {
+      "ec2_hourly": {
+        "c5.12xlarge": 2.424
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.1155
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.0018
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.026
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4.2e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4.2e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.8e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.7e-07
+          }
+        ]
+      }
+    },
+    "eu-south-2": {
+      "ec2_hourly": {
+        "c5.12xlarge": 2.304
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.11
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.0018
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.025
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 2.4e-07
+          }
+        ]
+      }
+    },
+    "eu-west-1": {
+      "ec2_hourly": {
+        "c4.2xlarge": 0.453
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.11
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.00099
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.025
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 2.4e-07
+          }
+        ]
+      }
+    },
+    "eu-west-2": {
+      "ec2_hourly": {
+        "c4.2xlarge": 0.476
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.116
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.0018
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0261
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.5e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.2e-07
+          }
+        ]
+      }
+    },
+    "eu-west-3": {
+      "ec2_hourly": {
+        "c5.12xlarge": 2.424
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.116
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.0018
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0261
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.6e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.2e-07
+          }
+        ]
+      }
+    },
+    "il-central-1": {
+      "ec2_hourly": {
+        "c5.12xlarge": 2.419
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.132
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.0018
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0272
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4.2e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4.2e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.2e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 2.6e-07
+          }
+        ]
+      }
+    },
+    "me-central-1": {
+      "ec2_hourly": {
+        "c5.12xlarge": 2.534
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.121
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.0018
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.027
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4.4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4.4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.3e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 2.7e-07
+          }
+        ]
+      }
+    },
+    "me-south-1": {
+      "ec2_hourly": {
+        "c5.12xlarge": 2.534
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.121
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.0018
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.027
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.6e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.2e-07
+          }
+        ]
+      }
+    },
+    "mx-central-1": {
+      "ec2_hourly": {
+        "c6g.12xlarge": 1.7136
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.105
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.002
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.02625
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4.2e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4.2e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.15e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 2.52e-07
+          }
+        ]
+      }
+    },
+    "sa-east-1": {
+      "ec2_hourly": {
+        "c4.2xlarge": 0.618
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.19
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.0032
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.044
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.9e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.8e-07
+          }
+        ]
+      }
+    },
+    "sa-west-1": {
+      "ec2_hourly": {
+        "c6id.12xlarge": 2.66112
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.11
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.001089
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0275
+      },
+      "resource_hourly": {
+        "acm_pca_general_purpose": 0.6027397260273972
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4.4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4.4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.3e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 2.64e-07
+          }
+        ]
+      }
+    },
+    "us-east-1": {
+      "ec2_hourly": {
+        "c4.2xlarge": 0.398
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.1
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.00099
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.025
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 2.4e-07
+          }
+        ]
+      }
+    },
+    "us-east-2": {
+      "ec2_hourly": {
+        "c4.2xlarge": 0.398
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.1
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.00099
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.025
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 2.4e-07
+          }
+        ]
+      }
+    },
+    "us-west-1": {
+      "ec2_hourly": {
+        "c4.2xlarge": 0.498
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.12
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.002
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.0283
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3.4e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 3.1e-07
+          }
+        ]
+      }
+    },
+    "us-west-2": {
+      "ec2_hourly": {
+        "c4.2xlarge": 0.398
+      },
+      "ebs_monthly_per_gb": {
+        "gp2": 0.1
+      },
+      "s3_monthly_per_gb": {
+        "deep_archive": 0.00099
+      },
+      "efs_monthly_per_gb": {
+        "infrequent_access": 0.025
+      },
+      "resource_hourly": {
+        "acm_certificate_export_standard": 0
+      },
+      "usage_based_per_unit_rates": {
+        "sqs": 4e-07
+      },
+      "usage_rate_tiers": {
+        "sqs": [
+          {
+            "up_to_gb": 100000000000,
+            "price_per_gb": 4e-07
+          },
+          {
+            "up_to_gb": 200000000000,
+            "price_per_gb": 3e-07
+          },
+          {
+            "up_to_gb": 0,
+            "price_per_gb": 2.4e-07
+          }
+        ]
+      }
+    }
+  }
+}

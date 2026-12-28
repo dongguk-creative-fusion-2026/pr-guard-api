@@ -1,0 +1,27 @@
+name: Agent setup checks
+
+on:
+  push:
+    paths:
+      - 'cli/**'
+      - 'skills/prguard/**'
+      - '.github/workflows/agent-setup.yml'
+  pull_request:
+    paths:
+      - 'cli/**'
+      - 'skills/prguard/**'
+      - '.github/workflows/agent-setup.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Test CLI and agent setup
+        run: python -B -m unittest discover -s cli/tests -p 'test_*.py' -v

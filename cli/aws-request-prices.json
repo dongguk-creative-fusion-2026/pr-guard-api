@@ -1,0 +1,2417 @@
+{
+  "af-south-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/af-south-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000060000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004000"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0274000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0262000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0250000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/af-south-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002700"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000221000"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000198900"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000176800"
+          ]
+        ]
+      }
+    }
+  },
+  "ap-east-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-east-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000050000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004000"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0250000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0240000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0230000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-east-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002800"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000229200"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000206200"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000183300"
+          ]
+        ]
+      }
+    }
+  },
+  "ap-east-2": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-east-2/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000042300"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000003330"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0225000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0216000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0207000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-east-2/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000001800"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000150000"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000135000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000120000"
+          ]
+        ]
+      }
+    }
+  },
+  "ap-northeast-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-northeast-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000047000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000003700"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0250000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0240000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0230000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-northeast-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "ap-northeast-2": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-northeast-2/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000045000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000003500"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0250000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0240000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0230000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-northeast-2/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "ap-northeast-3": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-northeast-3/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000047000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000003700"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0250000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0240000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0230000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-northeast-3/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "ap-south-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-south-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000050000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004000"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0250000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0240000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0230000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-south-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "ap-south-2": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-south-2/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000050000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004000"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0250000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0240000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0230000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-south-2/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "ap-southeast-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-southeast-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000050000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004000"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0250000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0240000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0230000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-southeast-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "ap-southeast-2": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-southeast-2/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000055000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004400"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0250000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0240000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0230000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-southeast-2/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "ap-southeast-3": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-southeast-3/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000050000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004000"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0250000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0240000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0230000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-southeast-3/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "ap-southeast-4": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-southeast-4/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000055000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004400"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0250000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0240000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0230000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-southeast-4/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "ap-southeast-5": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-southeast-5/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000045000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000003600"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0225000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0216000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0207000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-southeast-5/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000001800"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000150000"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000135000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000120000"
+          ]
+        ]
+      }
+    }
+  },
+  "ap-southeast-6": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-southeast-6/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000057750"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004620"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0262500000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0252000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0241500000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-southeast-6/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002100"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000175000"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000157500"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000140001"
+          ]
+        ]
+      }
+    }
+  },
+  "ap-southeast-7": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ap-southeast-7/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000045000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000003600"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0225000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0216000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0207000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ap-southeast-7/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000001800"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000150000"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000135000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000120000"
+          ]
+        ]
+      }
+    }
+  },
+  "ca-central-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ca-central-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000055000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004400"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0250000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0240000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0230000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ca-central-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "ca-west-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/ca-west-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000055000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004400"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0250000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0240000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0230000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/ca-west-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "eu-central-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-central-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000054000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004300"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0245000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0235000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0225000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/eu-central-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "eu-central-2": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-central-2/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000054000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004300"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0269500000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0258500000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0247500000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/eu-central-2/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002200"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000183334"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000165000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000146667"
+          ]
+        ]
+      }
+    }
+  },
+  "eu-north-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-north-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000050000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004000"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0230000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0220000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0210000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/eu-north-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "eu-south-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-south-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000053000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004000"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0240000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0230000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0220000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/eu-south-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002300"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000195172"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000175655"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000156138"
+          ]
+        ]
+      }
+    }
+  },
+  "eu-south-2": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-south-2/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000053000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004000"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0230000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0220000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0210000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/eu-south-2/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "eu-west-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-west-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000050000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004000"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0230000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0220000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0210000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/eu-west-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "eu-west-2": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-west-2/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000053000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004200"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0240000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0230000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0220000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/eu-west-2/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "eu-west-3": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/eu-west-3/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000053000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004200"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0240000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0230000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0220000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/eu-west-3/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "il-central-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/il-central-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000055000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004400"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0250000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0240000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0230000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/il-central-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002100"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000175000"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000157500"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000140001"
+          ]
+        ]
+      }
+    }
+  },
+  "me-central-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/me-central-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000055000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004400"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0250000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0240000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0230000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/me-central-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002500"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000206667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000185910"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000165334"
+          ]
+        ]
+      }
+    }
+  },
+  "me-south-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/me-south-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000055000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004400"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0250000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0240000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0230000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/me-south-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002500"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000206667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000185910"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000165334"
+          ]
+        ]
+      }
+    }
+  },
+  "mx-central-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/mx-central-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000052500"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004200"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0241500000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0231000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0220500000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/mx-central-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002100"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000175000"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000157500"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000140000"
+          ]
+        ]
+      }
+    }
+  },
+  "sa-east-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/sa-east-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000070000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000005600"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0405000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0390000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0370000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/sa-east-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "sa-west-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/sa-west-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000055000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004400"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0253000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0242000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0231000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/sa-west-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002200"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000183334"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000165000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000146667"
+          ]
+        ]
+      }
+    }
+  },
+  "us-east-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000050000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004000"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0230000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0220000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0210000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/us-east-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "us-east-2": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-east-2/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000050000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004000"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0230000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0220000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0210000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/us-east-2/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "us-west-1": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-west-1/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000055000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004400"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0260000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0250000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0240000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/us-west-1/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  },
+  "us-west-2": {
+    "S3": {
+      "publicationDate": "2026-12-14T23:07:27Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/current/us-west-2/index.json",
+      "rates": {
+        "put": [
+          [
+            0,
+            "Inf",
+            "0.0000050000"
+          ]
+        ],
+        "read": [
+          [
+            0,
+            "Inf",
+            "0.0000004000"
+          ]
+        ],
+        "storage": [
+          [
+            0,
+            "51200",
+            "0.0230000000"
+          ],
+          [
+            51200,
+            "512000",
+            "0.0220000000"
+          ],
+          [
+            512000,
+            "Inf",
+            "0.0210000000"
+          ]
+        ]
+      }
+    },
+    "Lambda": {
+      "publicationDate": "2026-12-10T23:59:12Z",
+      "catalogUrl": "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/us-west-2/index.json",
+      "rates": {
+        "request": [
+          [
+            0,
+            "Inf",
+            "0.0000002000"
+          ]
+        ],
+        "duration": [
+          [
+            0,
+            "6000000000",
+            "0.0000166667"
+          ],
+          [
+            6000000000,
+            "15000000000",
+            "0.0000150000"
+          ],
+          [
+            15000000000,
+            "Inf",
+            "0.0000133334"
+          ]
+        ]
+      }
+    }
+  }
+}

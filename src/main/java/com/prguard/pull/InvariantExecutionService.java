@@ -47,6 +47,10 @@ public class InvariantExecutionService {
     }
 
     public JsonNode start(long id, int number, InvariantRuleCompiler.Candidate candidate) {
+        return start(id, number, candidate, null);
+    }
+
+    public JsonNode start(long id, int number, InvariantRuleCompiler.Candidate candidate, String expectedHead) {
         validate(candidate);
         if (!enabled) throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "INVARIANT_DISABLED", "GitHub Actions 불변식 실행이 꺼져 있습니다.");
         var project = projects.get(id);
@@ -58,6 +62,9 @@ public class InvariantExecutionService {
         try {
             var pull = github.getPull(project.ref(), number);
             String head = pull.head().sha();
+            if (expectedHead != null && !expectedHead.equals(head)) {
+                throw new ApiException(HttpStatus.CONFLICT, "INVARIANT_PR_CHANGED", "PR 커밋이 변경됐습니다. 다시 확인하세요.");
+            }
             String base = github.mergeBase(project.ref(), pull.base().sha(), head);
             if (!head.matches("[0-9a-f]{40}") || !base.matches("[0-9a-f]{40}")) throw new IllegalStateException("Invalid commits");
             runs.create(runId, id, number, head, base, mapper.writeValueAsString(candidate), workflowRepo, workflowRef);
@@ -65,6 +72,8 @@ public class InvariantExecutionService {
             github.dispatchWorkflow(RepoRef.parse(workflowRepo), WORKFLOW, workflowRef,
                     Map.of("run_id", runId.toString(), "head_sha", head, "base_sha", base), null);
             return mapper.valueToTree(Map.of("id", runId.toString(), "status", "QUEUED", "headSha", head, "baseSha", base));
+        } catch (ApiException e) {
+            throw e;
         } catch (DuplicateKeyException e) {
             throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "INVARIANT_BUSY", "다른 불변식 테스트가 대기 또는 실행 중입니다.");
         } catch (Exception e) {

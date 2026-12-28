@@ -8,7 +8,7 @@ RUN gradle shadowJar --no-daemon -q
 
 FROM eclipse-temurin:21-jdk-noble
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git curl ca-certificates unzip \
+    && apt-get install -y --no-install-recommends git curl ca-certificates unzip python3 \
     && rm -rf /var/lib/apt/lists/* \
     && (userdel -r ubuntu 2>/dev/null || true) \
     && useradd --uid 1000 --create-home runner
@@ -41,6 +41,8 @@ RUN mkdir -p /opt/prguard/jacoco && cd /opt/prguard/jacoco \
 # 의존성 캐시를 붙일 자리. docker 이름 붙은 볼륨은 처음 붙을 때 이 소유자를 물려받는다
 RUN mkdir -p /cache && chown 1000:1000 /cache
 COPY --chmod=755 run-tests.sh /usr/local/bin/run-tests
+COPY sqs_capture.py /opt/prguard/sqs_capture.py
+COPY aws_capture.py /opt/prguard/aws_capture.py
 USER 1000:1000
 WORKDIR /home/runner
 ENTRYPOINT ["run-tests"]

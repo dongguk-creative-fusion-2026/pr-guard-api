@@ -20,19 +20,27 @@ public record ContextSummary(
         List<String> notes,
         long elapsedMs,
         GraphImpact graphImpact,
-        GuardDogReport guarddog) {
+        GuardDogReport guarddog, AwsSourceCost.Report awsSourceCost) {
+
+    public ContextSummary(String baseSha, String headSha, IndexStats baseIndex, IndexStats headIndex,
+                          List<FileChange> files, List<ChangedMethodView> changedMethods, List<FileHistory> history,
+                          int historyCommits, List<BlameLine> blame, List<String> notes, long elapsedMs,
+                          GraphImpact graphImpact, GuardDogReport guarddog) {
+        this(baseSha, headSha, baseIndex, headIndex, files, changedMethods, history, historyCommits, blame, notes,
+                elapsedMs, graphImpact, guarddog, null);
+    }
 
     /** Compatibility for callers that do not run dependency scanning. Historical JSON has no guarddog field. */
     public ContextSummary(String baseSha, String headSha, IndexStats baseIndex, IndexStats headIndex,
                           List<FileChange> files, List<ChangedMethodView> changedMethods, List<FileHistory> history,
                           int historyCommits, List<BlameLine> blame, List<String> notes, long elapsedMs) {
-        this(baseSha, headSha, baseIndex, headIndex, files, changedMethods, history, historyCommits, blame, notes, elapsedMs, null, null);
+        this(baseSha, headSha, baseIndex, headIndex, files, changedMethods, history, historyCommits, blame, notes, elapsedMs, null, null, null);
     }
 
     public ContextSummary(String baseSha, String headSha, IndexStats baseIndex, IndexStats headIndex,
                           List<FileChange> files, List<ChangedMethodView> changedMethods, List<FileHistory> history,
                           int historyCommits, List<BlameLine> blame, List<String> notes, long elapsedMs, GraphImpact graphImpact) {
-        this(baseSha, headSha, baseIndex, headIndex, files, changedMethods, history, historyCommits, blame, notes, elapsedMs, graphImpact, null);
+        this(baseSha, headSha, baseIndex, headIndex, files, changedMethods, history, historyCommits, blame, notes, elapsedMs, graphImpact, null, null);
     }
 
     /**

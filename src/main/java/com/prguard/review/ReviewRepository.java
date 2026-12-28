@@ -30,7 +30,9 @@ public class ReviewRepository {
         return jdbc.sql("""
                         INSERT INTO reviews (project_id, pr_number, head_sha, run, status)
                         VALUES (:projectId, :prNumber, :headSha, 1, 'PENDING')
-                        ON CONFLICT (project_id, pr_number, head_sha, run) DO NOTHING
+                        ON CONFLICT (project_id, pr_number, head_sha, run) DO UPDATE
+                            SET status = 'PENDING', started_at = NULL, finished_at = NULL, error = NULL
+                          WHERE reviews.status = 'SUPERSEDED'
                         """)
                 .param("projectId", projectId)
                 .param("prNumber", prNumber)
@@ -133,6 +135,35 @@ public class ReviewRepository {
                 .param("id", id)
                 .query(Review.class)
                 .optional();
+    }
+
+    public Review basicReview(long projectId, int number, String sha) {
+        return jdbc.sql(SELECT + " WHERE r.project_id = ? AND r.pr_number = ? AND r.head_sha = ? AND r.run = 1")
+                .param(projectId).param(number).param(sha).query(Review.class).single();
+    }
+
+    public Optional<Review> latestForPull(long projectId, int number) {
+        return jdbc.sql(SELECT + " WHERE r.project_id = ? AND r.pr_number = ? ORDER BY r.id DESC LIMIT 1")
+                .param(projectId).param(number).query(Review.class).optional();
+    }
+
+    /** Small projection for desktop agents; historical reviews can have no stored context. */
+    public Optional<String> changeEvidence(long reviewId) {
+        return jdbc.sql("""
+                        SELECT jsonb_build_object(
+                            'awsSourceCost', context->'awsSourceCost',
+                            'files', context->'files',
+                            'baseSha', context->'baseSha',
+                            'changedMethodCount', CASE WHEN jsonb_typeof(context->'changedMethods') = 'array'
+                                                      THEN jsonb_array_length(context->'changedMethods') END,
+                            'impactedFiles', context #> '{graphImpact,impactedFiles}',
+                            'graphComplete', context #> '{graphImpact,complete}',
+                            'graphMatchesBase', context #> '{graphImpact,baseMatches}',
+                            'analysisNotes', (SELECT jsonb_agg(split_part(note, ': ', 1) ORDER BY seq)
+                                FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(context->'notes') = 'array'
+                                    THEN context->'notes' ELSE '[]'::jsonb END) WITH ORDINALITY AS notes(note, seq))
+                        )::text FROM reviews WHERE id = ? AND jsonb_typeof(context) = 'object'
+                        """).param(reviewId).query(String.class).optional();
     }
 
     /** 분석 재료 요약 (JSON 문자열). */
