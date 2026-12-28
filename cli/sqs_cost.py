@@ -60,6 +60,17 @@ def pricing_options(parser):
 
 
 
+def linux_container_runtime():
+    if not shutil.which("docker"):
+        return False
+    try:
+        info = subprocess.run(["docker", "info", "--format", "{{.OSType}}"], capture_output=True,
+                              text=True, timeout=10)
+        return info.returncode == 0 and info.stdout.strip() == "linux"
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def docker_engine(binary):
     # Build from a closed two-file context. No project files, AWS credentials,
     # network or registry image are needed to execute a packaged quote.
@@ -92,10 +103,13 @@ def engine_quote(region, base_units, head_units, tiers=None):
     system = {"win32": "windows", "darwin": "darwin", "linux": "linux"}.get(sys.platform)
     architecture = {"amd64": "amd64", "x86_64": "amd64", "arm64": "arm64",
                     "aarch64": "arm64"}.get(platform.machine().lower())
+    native_windows = Path(__file__).with_name(f"cost-engine-windows-{architecture}.exe")
     runtime = "linux" if system == "windows" else system
     binary = Path(__file__).with_name(f"cost-engine-{runtime}-{architecture}")
     source = Path(__file__).with_name("costengine")
-    if system == "windows":
+    if system == "windows" and native_windows.is_file():
+        command, cwd = [str(native_windows)], native_windows.parent
+    elif system == "windows" and (binary.is_file() or linux_container_runtime()):
         if not binary.is_file() and (source / "go.sum").is_file():
             binary = source.parents[1] / "build" / "cost-engine" / binary.name
             binary.parent.mkdir(parents=True, exist_ok=True)

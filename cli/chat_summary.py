@@ -79,7 +79,7 @@ def chat_summary(report, title=None, current_sha=None):
         lines.extend(["", "보고된 보안·DB 지적과 AWS 비용 변경 항목이 없습니다."])
     if by_service:
         basis = []
-        if cost.get("monthlyRuns") is not None:
+        if cost.get("monthlyRuns") and any(i.get("monthlyDeltaUsd") is not None and not i.get("recurring") for i in cost.get("items", [])):
             basis.append(f"월 {cost['monthlyRuns']:,}회 실행 가정")
         if priced:
             basis.append("산정된 월 증감액 **" + money(total) + "**")

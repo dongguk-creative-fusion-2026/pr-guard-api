@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ORIGIN = "https://pricing.us-east-1.amazonaws.com"
 INDEX = ORIGIN + "/offers/v1.0/aws/index.json"
 # SDK endpoint names that differ from AWS billing service codes.
-ALIASES = {"kms":"awskms", "sqs":"AWSQueueService", "servicediscovery":"AWSCloudMap",
+ALIASES = {"elbv2":"AWSELB","kms":"awskms", "sqs":"AWSQueueService", "servicediscovery":"AWSCloudMap",
            "logs":"AmazonCloudWatch", "bedrockruntime":"AmazonBedrockService",
            "ssm":"AWSSystemsManager","appconfigdata":"AWSSystemsManager","geomaps":"AmazonLocationService",
            "geoplaces":"AmazonLocationService","georoutes":"AmazonLocationService","location":"AmazonLocationService",
@@ -38,6 +38,23 @@ CALL_UNITS = {"request","requests","api request","api requests","api calls","api
 def compact(s):
     return re.sub("[^a-z0-9]", "", s.lower())
 
+def capacity_meter(row,service):
+    if row["Unit"]!="Hrs" or row.get("Location Type")!="AWS Region":
+        return None
+    usage = re.sub(r"^[A-Z]+[0-9]+-", "", row["usageType"])
+    kind = row.get("Instance Type","")
+    if service=="ec2":
+        if usage=="NatGateway-Hours" and row["operation"]=="NatGateway":
+            return "CreateNatGateway · Zonal NAT"
+        if usage=="BoxUsage:"+kind and row["operation"]=="RunInstances" and row["Tenancy"]=="Shared" and row["Operating System"]=="Linux":
+            return f"RunInstances · {kind} · Linux/UNIX 공용 온디맨드 기준"
+    if service=="rds":
+        engine={"PostgreSQL":"postgres","MySQL":"mysql","MariaDB":"mariadb"}.get(row.get("Database Engine"))
+        mode=row.get("Deployment Option")
+        if engine and (mode,usage) in {("Single-AZ","InstanceUsage:"+kind),("Multi-AZ","Multi-AZUsage:"+kind)}:
+            return f"CreateDBInstance · {kind} · {engine} · {mode}"
+    return None
+
 def extract(stream, ops, service, region):
     reader = csv.reader(stream)
     metadata = {}
@@ -51,6 +68,7 @@ def extract(stream, ops, service, region):
     by_op = {}
     units = set()
     selectors = METERS.get(service,{})
+    recurring = {}
     for values in reader:
         r = dict(zip(header,values))
         if (r.get("TermType") != "OnDemand" or r.get("Currency") != "USD"
@@ -59,6 +77,15 @@ def extract(stream, ops, service, region):
         unit = r["Unit"]
         units.add(unit)
         operation = r.get("operation","")
+        resource = capacity_meter(r,service) if service in {"ec2","rds"} else None
+        if service=="secretsmanager" and unit=="Secrets" and re.fullmatch(r"(?:[A-Z0-9]+-)?AWSSecretsManager-Secrets",r["usageType"]):
+            resource = "StoredSecret"
+        if service=="elbv2" and unit=="Hrs" and operation=="LoadBalancing:Application" and re.fullmatch(r"(?:[A-Z]+[0-9]+-)?LoadBalancerUsage",r["usageType"]):
+            resource = "ApplicationLoadBalancer"
+        if resource and Decimal(r["StartingRange"])==0 and r["EndingRange"]=="Inf":
+            recurring.setdefault(resource,[]).append({"rate":r["PricePerUnit"],"rateCode":r["RateCode"],"unit":unit})
+        if service in {"ec2","rds"}:
+            continue
         matches = {operation} if operation in ops and not selectors else set()
         for op, meter in selectors.items():
             if re.fullmatch(r"(?:[A-Z0-9]+-|"+re.escape(region)+r"-)?"+re.escape(meter),r["usageType"]):
@@ -77,7 +104,8 @@ def extract(stream, ops, service, region):
                 entry.update(price=first["PricePerUnit"],end=first["EndingRange"],sku=first["SKU"],
                              rateCode=first["RateCode"],usage=first["usageType"])
         result[op]=entry
-    return {"date":metadata["Publication Date"],"version":metadata["Version"],"units":sorted(units),"operations":result}
+    return {"date":metadata["Publication Date"],"version":metadata["Version"],"units":sorted(units),"operations":result,
+            "recurring":{name:rates[0] for name,rates in recurring.items() if len(rates)==1}}
 
 def build(region, sdk, index):
     names = {compact(re.sub("^(Amazon|AWS)", "", name, flags=re.I)):name for name in index}
@@ -86,7 +114,7 @@ def build(region, sdk, index):
         service, code, ops = job
         if not code or code not in index:
             return service,None
-        if code in {"AmazonEC2","AmazonRDS","AmazonSageMaker"}:
+        if code=="AmazonSageMaker":
             return service,{"offer":code,"units":[],"operations":{}}
         base = f"{ORIGIN}/offers/v1.0/aws/{code}/"
         try:
