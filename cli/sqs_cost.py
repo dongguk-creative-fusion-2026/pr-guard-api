@@ -1,13 +1,17 @@
 """Compare SQS sends made by a repeatable scenario in two local Git revisions."""
 import argparse
 from decimal import Decimal, InvalidOperation
+import hashlib
+import io
 import json
+import os
 from pathlib import Path
 import platform
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 from tempfile import TemporaryDirectory
 from urllib.request import urlopen
 from aws_usage import comparison
@@ -56,14 +60,66 @@ def pricing_options(parser):
 
 
 
+def linux_container_runtime():
+    if not shutil.which("docker"):
+        return False
+    try:
+        info = subprocess.run(["docker", "info", "--format", "{{.OSType}}"], capture_output=True,
+                              text=True, timeout=10)
+        return info.returncode == 0 and info.stdout.strip() == "linux"
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def docker_engine(binary):
+    # Build from a closed two-file context. No project files, AWS credentials,
+    # network or registry image are needed to execute a packaged quote.
+    program = binary.read_bytes()
+    recipe = b'FROM scratch\nCOPY --chmod=0555 engine /engine\nUSER 65532:65532\nENTRYPOINT ["/engine"]\n'
+    tag = "prguard-cost-engine:" + hashlib.sha256(recipe + program).hexdigest()
+    inspect = subprocess.run(["docker", "image", "inspect", "--format", "{{.Id}}", tag],
+                             capture_output=True, text=True, timeout=15)
+    if inspect.returncode == 0:
+        image = inspect.stdout.strip()
+    else:
+        context = io.BytesIO()
+        with tarfile.open(fileobj=context, mode="w") as bundle:
+            for name, data in (("Dockerfile", recipe), ("engine", program)):
+                member = tarfile.TarInfo(name)
+                member.size = len(data)
+                bundle.addfile(member, io.BytesIO(data))
+        built = subprocess.run(["docker", "build", "--network=none", "-q", "-t", tag, "-"],
+                               input=context.getvalue(), capture_output=True, timeout=90)
+        if built.returncode:
+            raise ValueError("Docker cost engine build failed: " + built.stderr.decode(errors="replace")[-1200:])
+        image = built.stdout.decode().strip()
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", image):
+        raise ValueError("Docker returned an invalid cost engine image ID")
+    return ["docker", "run", "--rm", "-i", "--network=none", "--read-only", "--cap-drop=ALL",
+            "--security-opt=no-new-privileges", "--tmpfs", "/tmp:rw,noexec,nosuid,size=8m,mode=1777", image]
+
+
 def engine_quote(region, base_units, head_units, tiers=None):
     system = {"win32": "windows", "darwin": "darwin", "linux": "linux"}.get(sys.platform)
     architecture = {"amd64": "amd64", "x86_64": "amd64", "arm64": "arm64",
                     "aarch64": "arm64"}.get(platform.machine().lower())
-    suffix = ".exe" if system == "windows" else ""
-    binary = Path(__file__).with_name(f"cost-engine-{system}-{architecture}{suffix}")
+    native_windows = Path(__file__).with_name(f"cost-engine-windows-{architecture}.exe")
+    runtime = "linux" if system == "windows" else system
+    binary = Path(__file__).with_name(f"cost-engine-{runtime}-{architecture}")
     source = Path(__file__).with_name("costengine")
-    if binary.is_file():
+    if system == "windows" and native_windows.is_file():
+        command, cwd = [str(native_windows)], native_windows.parent
+    elif system == "windows" and (binary.is_file() or linux_container_runtime()):
+        if not binary.is_file() and (source / "go.sum").is_file():
+            binary = source.parents[1] / "build" / "cost-engine" / binary.name
+            binary.parent.mkdir(parents=True, exist_ok=True)
+            build = subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-mod=readonly",
+                                    "-o", str(binary), "."], cwd=source, capture_output=True, timeout=120,
+                                   env={**os.environ, "CGO_ENABLED": "0", "GOOS": runtime, "GOARCH": architecture})
+            if build.returncode:
+                raise ValueError("cost engine build failed: " + build.stderr.decode(errors="replace")[-800:])
+        command, cwd = docker_engine(binary), binary.parent
+    elif binary.is_file():
         command, cwd = [str(binary)], binary.parent
     elif (source / "go.sum").is_file() and (source / "main.go").is_file():
         command, cwd = ["go", "run", "-mod=readonly", "."], source
