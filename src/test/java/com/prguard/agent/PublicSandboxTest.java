@@ -25,7 +25,7 @@ class PublicSandboxTest {
     private final ReviewRepository reviews = mock(ReviewRepository.class);
     private final FindingRepository findings = mock(FindingRepository.class);
     private final AgentAnalysisController controller = new AgentAnalysisController(mock(AgentAccess.class),
-            projects, github, mock(PullTracker.class), mock(ReviewWorker.class), reviews, findings, new WebLinks(null));
+            projects, github, mock(PullTracker.class), mock(ReviewWorker.class), reviews, findings, new WebLinks(null), null, null, null);
 
     @Test void anonymousKnowledgeOfAReviewIdDoesNotGrantAccessToOtherProjects() {
         ReflectionTestUtils.setField(controller, "publicSandbox", true);

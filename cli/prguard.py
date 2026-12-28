@@ -3,9 +3,11 @@ import json
 import os
 from pathlib import Path
 import sys
+import re
+import subprocess
 import time
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlencode
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 import webbrowser
 
@@ -122,6 +124,51 @@ class Client:
         return self.request(method, path, data, authenticated=True)
 
 
+def repositories():
+    try:
+        result = subprocess.run(["git", "remote", "-v"], capture_output=True, timeout=5, check=True)
+    except FileNotFoundError:
+        return "GIT_NOT_FOUND", []
+    except (subprocess.SubprocessError, OSError):
+        return "UNAVAILABLE", []
+    names = set()
+    for line in result.stdout.decode("utf8", errors="replace").splitlines():
+        fields = line.split()
+        if len(fields) != 3 or fields[2] != "(fetch)":
+            continue
+        match = re.fullmatch(r"(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)"
+                             r"([a-zA-Z0-9-]+/[a-zA-Z0-9._-]+?)(?:\.git)?/?", fields[1])
+        if match:
+            names.add(match.group(1).lower())
+    return "OK", sorted(names)
+
+
+def repository(explicit):
+    if explicit:
+        return explicit
+    _, names = repositories()
+    if len(names) != 1:
+        raise Failure("REPOSITORY_REQUIRED", "저장소를 선택하거나 PR 링크를 입력하세요.")
+    return names[0]
+
+
+def pull_url(value, explicit):
+    if value.isascii() and value.isdigit():
+        return f"https://github.com/{repository(explicit)}/pull/{value}"
+    return value
+
+
+def doctor(client):
+    git, names = repositories()
+    checks = {"git": git, "repositories": names, "sessionStored": bool(client.store.get("access"))}
+    try:
+        checks["projects"] = client.analysis_request("GET", "analyses/projects")
+        checks["api"] = "OK"
+    except Failure as exc:
+        checks["api"] = exc.code
+    return checks
+
+
 def main():
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--json", action="store_true", help="JSON으로 응답합니다 (기본 출력 형식).")
@@ -141,11 +188,30 @@ def main():
                                   formatter_class=argparse.RawDescriptionHelpFormatter,
                                   description="현재 커밋의 기존 리뷰를 반환하거나 새 분석을 시작합니다.",
                                   epilog=example)
-    analyze.add_argument("url", metavar="PR_URL", help="연결된 저장소의 열린 GitHub PR 주소")
+    analyze.add_argument("url", metavar="PR_URL", help="연결된 저장소의 열린 GitHub PR 주소 또는 번호")
+    review = commands.add_parser("review", parents=[common], help="기존 PR 리뷰 조회 (분석을 시작하지 않음)")
+    review.add_argument("url", metavar="PR_URL", help="연결된 저장소의 GitHub PR 주소 또는 번호")
     result = commands.add_parser("result", parents=[common], help="분석 ID로 진행 상태와 결과 조회",
                                  description="DONE이면 판정과 근거를 반환합니다. PENDING 또는 RUNNING이면 같은 ID로 다시 조회하세요.")
     result.add_argument("id", type=int, metavar="ANALYSIS_ID", help="analyze 응답의 analysisId")
     result.add_argument("--wait", type=int, default=0, metavar="SECONDS", help="조회 시 기다릴 시간 (0~60초, 기본 0초)")
+    commands.add_parser("doctor", parents=[common], help="Git, 서버 연결과 로그인 상태 확인")
+    commands.add_parser("projects", parents=[common], help="접근 가능한 프로젝트 목록")
+    pulls = commands.add_parser("pulls", parents=[common], help="열린 PR 목록")
+    pulls.add_argument("--repo", help="소유자/저장소")
+    invariant = commands.add_parser("invariant", help="불변식 검증").add_subparsers(dest="operation", required=True)
+    for operation, description in [
+        ("status", "최근 결과 조회"), ("suggest", "코드와 테스트를 AI에 보내 검토용 후보 제안"),
+        ("run", "샌드박스 게시글 작성자 ID 보존 검증 실행")
+    ]:
+        command = invariant.add_parser(operation, parents=[common], help=description, description=description)
+        command.add_argument("url", metavar="PR_URL_OR_NUMBER")
+        command.add_argument("--repo", help="소유자/저장소")
+        if operation == "run":
+            command.add_argument("--head", required=True, help="확인한 PR 커밋 SHA")
+            command.add_argument("--rule", required=True, choices=["post-author-preserved-on-update"])
+    for command in (review, analyze):
+        command.add_argument("--repo", help="PR 번호 사용 시 소유자/저장소 지정")
     args = parser.parse_args()
     try:
         origin_file = Path(__file__).with_name("api-origin.txt")
@@ -153,15 +219,42 @@ def main():
         client = Client(os.environ.get("PRGUARD_API_URL", default))
         if args.command == "auth":
             data = client.login(not args.no_browser) if args.action == "login" else client.logout()
+        elif args.command == "doctor":
+            data = doctor(client)
+        elif args.command == "projects":
+            data = client.analysis_request("GET", "analyses/projects")
+        elif args.command == "pulls":
+            query = urlencode({"repository": repository(args.repo)})
+            data = client.analysis_request("GET", "analyses/pulls?" + query)
+        elif args.command == "invariant":
+            payload = {"prUrl": pull_url(args.url, args.repo)}
+            path = "analyses/invariants/" + args.operation
+            if args.operation == "status":
+                data = client.analysis_request("GET", path + "?" + urlencode(payload))
+            else:
+                if args.operation == "run":
+                    payload.update(ruleId=args.rule, headSha=args.head)
+                data = client.request("POST", path, payload, authenticated=True)
         elif args.command == "analyze":
-            data = client.analysis_request("POST", "analyses", {"prUrl": args.url})
+            data = client.analysis_request("POST", "analyses", {"prUrl": pull_url(args.url, args.repo)})
+        elif args.command == "review":
+            data = client.analysis_request("GET", "analyses/lookup?" + urlencode({"prUrl": pull_url(args.url, args.repo)}))
         else:
             if args.id <= 0 or not 0 <= args.wait <= 60:
                 raise Failure("INVALID_ARGUMENT", "양수 ID와 0~60초 대기 시간을 지정하세요.")
             data = client.result(args.id, args.wait)
-    except (Failure, OSError, ValueError) as exc:
-        print(json.dumps({"code": getattr(exc, "code", "CLI_ERROR"), "message": str(exc)}))
-        return 1
+    except Failure as exc:
+        print(json.dumps({"code": exc.code, "message": exc.args[0]}))
+        if exc.code in {"AUTH_REQUIRED", "AUTH_DENIED", "AUTH_EXPIRED", "FORBIDDEN"}:
+            return 3
+        if exc.code in {"INVALID_ARGUMENT", "INVALID_PR_URL", "REPOSITORY_REQUIRED"}:
+            return 2
+        if exc.code in {"INVARIANT_DISABLED", "INVARIANT_ADAPTER_MISMATCH", "INVARIANT_NOT_EXECUTABLE"}:
+            return 5
+        return 4
+    except (OSError, ValueError, KeyError, TypeError):
+        print(json.dumps({"code": "CLI_ERROR", "message": "서버 응답 또는 로컬 설정을 확인하세요."}))
+        return 4
     print(json.dumps(data))
     return 0
 

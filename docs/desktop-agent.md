@@ -1,6 +1,6 @@
 # 데스크톱 AI에서 PR Guard 사용하기
 
-Windows 사용자는 홈페이지에서 **Codex에 연결**을 눌러 MSI를 열고 설치한다. 새 Codex 대화에 팀 샌드박스 PR URL만 붙이면 Skill이 함께 설치된 CLI를 호출한다. 공개 샌드박스 모드에서 이 저장소의 열린 PR 분석과 보고서 열람에는 로그인이 필요 없다. 다른 프로젝트는 기존 멤버십과 GitHub 로그인을 사용한다.
+Windows 사용자는 홈페이지에서 **Codex에 연결**을 눌러 MSI를 열고 설치한다. 새 Codex 대화에 팀 샌드박스 PR URL만 붙이면 Skill이 기존 리뷰를 조회한다. 새 분석은 “이 PR을 분석해줘”라고 요청한다. 공개 샌드박스 모드에서 이 저장소의 열린 PR 분석과 보고서 열람에는 로그인이 필요 없다. 다른 프로젝트는 기존 멤버십과 GitHub 로그인을 사용한다.
 
 ## 홈페이지 설치 경로를 로컬에서 검증하기
 
@@ -9,11 +9,11 @@ Windows 사용자는 홈페이지에서 **Codex에 연결**을 눌러 MSI를 열
 3. 웹 빌드 후 생성한 `PRGuard-Codex-Setup.msi`를 웹의 `.next/`에 복사한다. 웹 서버에 이 파일의 SHA-256을 `PRGUARD_INSTALLER_SHA256`으로 설정하고 `API_BASE_URL`을 해당 API에 맞춘다. 홈은 설치 버튼을 표시한다. 다운로드 라우트는 매번 파일 해시를 대조한다. 기존 운영 화면은 `/dashboard`에서 운영자 인증 후 접근한다.
 4. 기존 CLI와 Skill이 없는 테스트 사용자로 홈페이지에서 설치한다. CLI는 `%LOCALAPPDATA%\PRGuard\Desktop`, Skill은 `%CODEX_HOME%\skills\prguard`(기본 `%USERPROFILE%\.codex\skills\prguard`)에 설치된다.
 5. 브라우저부터 설치까지 자동 검증하려면 Python Playwright, Chrome이 있는 Windows에서 `python cli/tests/homepage_install.py --homepage http://localhost:3000 --package build/desktop/PRGuard-Codex-Setup.msi --artifacts build/connect-e2e`를 실행한다. 실제 홈페이지 링크를 클릭해 내려받은 MSI를 설치하고 CLI와 API 상태를 검사한다.
-6. **새 프로젝트 없는 Codex 대화**에 PR 링크 한 줄만 보낸다. 대화 기록의 Skill 읽기와 CLI 호출, 응답의 SHA·리뷰 ID, 서버의 `Agent analyze` / `Agent result` 로그를 비교한다. 다음 새 대화에서 같은 URL을 보내면 신규 리뷰가 생기지 않아야 한다.
+6. **새 프로젝트 없는 Codex 대화**에 PR 링크와 함께 분석을 명시적으로 요청한다. 대화 기록의 Skill 읽기와 CLI 호출, 응답의 SHA·리뷰 ID, 서버의 `Agent analyze` / `Agent result` 로그를 비교한다. 다음 새 대화에서 같은 URL을 보내면 신규 리뷰가 생기지 않아야 한다.
 
 ## 로컬 서버 설정
 
-API와 웹을 각각 해당 저장소의 README에 따라 실행한다. 두 서버에 같은 `API_TOKEN`을 설정하고 API의 `WEB_URL`과 웹의 `AGENT_WEB_URL`을 브라우저가 접근할 수 있는 동일한 origin으로 설정한다. 로컬 예시는 `http://localhost:3000`이다. 웹의 `API_BASE_URL`은 Spring 서버 주소다. CLI는 `PRGUARD_API_URL`을 읽으며 기본값은 `http://localhost:8080`이다. 운영 서버 주소에는 HTTPS를 사용한다.
+API와 웹을 각각 해당 저장소의 README에 따라 실행한다. 두 서버에 같은 `API_TOKEN`을 설정하고 API의 `WEB_URL`과 웹의 `AGENT_WEB_URL`을 브라우저가 접근할 수 있는 동일한 origin으로 설정한다. 로컬 예시는 `http://localhost:3000`이다. 웹의 `API_BASE_URL`은 Spring 서버 주소다. CLI는 `PRGUARD_API_URL`을 우선 사용하고, MSI에 내장된 서버 주소가 없으면 `http://localhost:8080`을 사용한다. ZIP을 설치할 때는 에이전트 실행 환경에 서버 주소를 설정한다. 운영 서버 주소에는 HTTPS를 사용한다.
 
 GitHub OAuth 앱에 콜백 `<AGENT_WEB_URL>/agent/oauth/callback`을 등록하고 웹 서버에 `AGENT_GITHUB_CLIENT_ID`, `AGENT_GITHUB_CLIENT_SECRET`을 설정한다. 로그인은 공개 계정 ID만 확인한다. PR 조회와 분석에는 기존 백엔드의 GitHub 설정을 사용한다.
 
@@ -43,6 +43,11 @@ ZIP 내부의 `prguard/`를 AI 앱이 읽는 Skill 디렉터리에 추가한다.
 
 ## 요청과 결과
 
+- `prguard doctor --json`은 Git, 연결 및 세션 상태를 확인한다. `projects`는 접근 가능한 저장소, `pulls --repo owner/name`은 마지막 동기화 기준 열린 PR을 보여준다.
+- `prguard review <PR URL> --json`은 새 분석 없이 최신 리뷰와 현재 SHA를 보여준다. PR 번호만 입력할 때 Git 원격이 하나면 자동 선택하며, 여러 개라면 `--repo owner/name`으로 지정한다.
+- `prguard invariant status <PR URL> --json`은 최근 결과를 읽는다. 로그인한 멤버는 `invariant suggest`로 변경 코드·테스트 일부를 OpenAI에 보내 후보를 제안받을 수 있다. `invariant run <PR URL> --head <SHA> --rule post-author-preserved-on-update`는 샌드박스 전용이다. Actions 활성화와 권한이 필요하다. 후보는 자동 실행되지 않는다.
+- 각 명령의 `--help`로 사용법을 확인한다. 기존 CLI와의 호환을 위해 JSON 응답은 기존 형식으로 유지한다. 종료 코드는 성공 0, 입력 2, 인증 3, 서버·통신 4, 미지원 5다. 진단 결과는 각 항목의 상태를 확인한다.
+
 - `prguard analyze <PR URL> --json`은 GitHub에서 현재 head를 확인한다. 폴링·웹훅과 같은 큐를 사용하고 프로젝트, PR 번호, SHA가 같은 기본 리뷰 ID를 반환한다. 웹의 명시적인 재분석은 별도 run이다.
 - `prguard auth login --json`은 첫 호출에서 브라우저를 열고 사용자 코드를 반환한다. 같은 명령을 다시 실행하면 승인 상태를 확인한다. 디바이스 코드는 10분, 사용자 세션은 7일간 유효하다. 브라우저 자동 실행이 어려우면 `--no-browser`를 사용한다.
 - `prguard result <ID> --wait 20 --json`은 판정, 요약, 근거, SHA와 권한 검사를 거치는 보고서 URL을 반환한다. 대기 중인 작업은 같은 ID로 다시 조회한다.
@@ -58,6 +63,6 @@ Java 21로 API의 `gradlew test bootJar`, 웹의 `npm ci`, `npm test`, `npm run 
 python cli/tests/desktop_flow.py --jar build/libs/app.jar --web ../pr-guard-web --cli "<설치 스크립트가 반환한 경로>"
 ```
 
-테스트는 임시 PostgreSQL과 로컬 GitHub 응답을 사용한다. 실제 CLI, OS 자격 증명 저장소, 웹 로그인 콜백, API, 워커를 실행한다. 동시에 같은 PR을 요청한 뒤 SHA를 변경하고, 프로젝트 권한을 회수해 결과 접근을 검사한다.
+테스트는 임시 PostgreSQL과 로컬 GitHub 응답을 사용한다. 실제 CLI, OS 자격 증명 저장소, 웹 로그인 콜백, API, 워커를 실행한다. 동시에 같은 PR을 요청한 뒤 SHA를 변경하고, 프로젝트 권한을 회수해 결과 접근을 검사한다. 기본 테스트는 모의 OpenAI와 Actions로 불변식 후보 제안, 실행 요청, 결과 저장과 재조회를 확인한다.
 
 실제 변경을 검증하려면 위 명령에 `--live-sandbox-pr 25`처럼 현재 열려 있는 팀 샌드박스 PR 번호를 추가한다. 이 모드는 로그인된 GitHub CLI로 해당 저장소를 읽고, 실제 커밋 SHA·변경 파일 수·보고서 표시·두 번째 요청의 리뷰 ID를 대조한다. 로그인 공급자의 응답은 계속 로컬 테스트 값을 사용한다. GitHub 댓글과 원격 테스트 실행은 꺼져 있다.

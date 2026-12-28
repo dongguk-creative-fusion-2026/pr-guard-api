@@ -83,6 +83,14 @@ public class AgentAccess {
                 .param(hash(header.substring(7))).update();
     }
 
+    public java.util.List<String> repositories(long user) {
+        return jdbc.sql("""
+                SELECT p.owner || '/' || p.name FROM projects p
+                JOIN agent_project_members m ON m.project_id = p.id
+                WHERE m.github_user_id = ? ORDER BY p.owner, p.name
+                """).param(user).query(String.class).list();
+    }
+
     public void requireMember(long user, long project) {
         if (!jdbc.sql("SELECT EXISTS (SELECT 1 FROM agent_project_members WHERE github_user_id = ? AND project_id = ?)")
                 .param(user).param(project).query(Boolean.class).single()) throw forbidden();

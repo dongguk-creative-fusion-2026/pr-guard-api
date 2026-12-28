@@ -142,6 +142,11 @@ public class ReviewRepository {
                 .param(projectId).param(number).param(sha).query(Review.class).single();
     }
 
+    public Optional<Review> latestForPull(long projectId, int number) {
+        return jdbc.sql(SELECT + " WHERE r.project_id = ? AND r.pr_number = ? ORDER BY r.id DESC LIMIT 1")
+                .param(projectId).param(number).query(Review.class).optional();
+    }
+
     /** Small projection for desktop agents; historical reviews can have no stored context. */
     public Optional<String> changeEvidence(long reviewId) {
         return jdbc.sql("""
