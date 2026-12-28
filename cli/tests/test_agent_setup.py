@@ -29,7 +29,7 @@ class AgentSetupTests(unittest.TestCase):
         env.pop("PRGUARD_API_URL", None)
         return subprocess.run([SHELL, "-NoProfile", "-File", str(self.root / "agent.ps1"),
                                "-InstallRoot", str(self.root / "workspace"), *args],
-                              env=env, capture_output=True, text=True, timeout=30)
+                              env=env, capture_output=True, encoding="utf-8", errors="replace", timeout=30)
 
     def test_default_doctor_and_origin(self):
         result = self.run_agent("-ApiUrl", "http://localhost:8080")
