@@ -2,6 +2,41 @@
 
 Windows 사용자는 홈페이지에서 **Codex에 연결**을 눌러 MSI를 열고 설치한다. 새 Codex 대화에 팀 샌드박스 PR URL만 붙이면 Skill이 기존 리뷰를 조회한다. 새 분석은 “이 PR을 분석해줘”라고 요청한다. 공개 샌드박스 모드에서 이 저장소의 열린 PR 분석과 보고서 열람에는 로그인이 필요 없다. 다른 프로젝트는 기존 멤버십과 GitHub 로그인을 사용한다.
 
+## 일반 코드 PR의 AWS 비용 비교
+
+대상 프로젝트의 실행 검증을 켜고 대표 시나리오를 `.prguard/aws-cost-scenario/run.sh`에 커밋한다. 기존 `.prguard/sqs-scenario`도 지원한다. 스크립트는 저장소 루트에서 실행된다. 기준과 변경 커밋에서 같은 입력을 사용하도록 테스트 드라이버와 입력 파일을 시나리오 폴더에 둔다. 두 폴더의 Git tree가 달라지면 비교를 중단한다.
+
+| 서비스 | 로컬에서 관측하는 값 | 월 견적 범위 |
+|---|---|---|
+| SQS Standard | 단건 SendMessage 건수와 메시지 크기 | CloudCostTree의 구간별 전송 정가 |
+| S3 Standard | 단일 PutObject, GetObject, HeadObject 건수와 업로드 바이트 | PUT 및 GET/HEAD 요청료. 선택적으로 신규 객체 보관료 |
+| Lambda | 동기 및 비동기 Invoke 건수와 비동기 페이로드 크기 | 요청료. 선택적으로 x86 온디맨드 실행 시간 요금 |
+
+AWS SDK에 `AWS_ENDPOINT_URL_SQS`, `AWS_ENDPOINT_URL_S3`, `AWS_ENDPOINT_URL_LAMBDA`를 전달한다. S3는 path-style 주소를 사용한다. 객체 한 개의 테스트 상한은 32MiB, 객체 저장소는 64MiB다. 같은 시나리오 폴더에 아래와 같은 `fixtures.json`을 두면 기존 객체와 Lambda 반환값을 재현한다. 기본 Lambda 동기 응답은 빈 JSON 객체다. 핸들러는 실행되지 않는다.
+
+```json
+{"s3Objects":{"orders/template":"example"},"lambdaResponses":{"notify":{"ok":true}}}
+```
+
+```shell
+prguard cost --repo . --base main --head HEAD --region ap-northeast-2 --monthly-runs 1000000
+prguard result 123 --region ap-northeast-2 --monthly-runs 1000000 --offline-prices
+```
+
+S3와 Lambda는 AWS Price List의 해당 리전 요금표를 사용한다. `awsCost.services`는 서비스별 관측량과 단가 출처, 과금 항목별 수량과 금액을 제공한다. 합계는 산정 가능한 범위의 정가 차액이다. 무료 구간·계약 할인·전송료·KMS·재시도 등은 운영 계정 청구 내역에서 별도로 확인한다. 미지원 작업이나 실패한 시나리오는 비용 절감으로 처리하지 않는다.
+
+- `--s3-retention-days 30`은 매번 고유한 새 객체를 생성한다는 가정으로 정상 상태의 저장료를 추가한다. 월 30일 기준이며 시나리오 안에서 같은 키를 덮어쓴 경우 마지막 크기를 사용한다. 이미 있던 fixture 객체는 신규 저장량에서 제외한다.
+- `--lambda-memory-mb 512 --lambda-base-billed-ms 100 --lambda-head-billed-ms 120`은 각 버전의 호출당 청구 시간 가정으로 실행료를 추가한다. 모든 호출이 해당 설정을 대표할 때 사용한다. 제공하지 않으면 요청료만 계산한다.
+- `--offline-prices`는 번들 가격표를 사용한다. S3/Lambda 스냅샷은 `python cli/refresh_aws_prices.py`로 갱신한다. SQS는 CloudCostTree v0.2.50을 사용하며 Windows에서 SQS 가격을 계산하려면 Docker Desktop의 Linux 컨테이너가 필요하다.
+
+실제 SDK로 확인하려면 boto3가 설치된 환경에서 `python cli/tests/sqs_cost_demo.py --aws --region ap-northeast-2 --offline-prices`를 실행한다. 전체 PR 경로는 JDK 21·Docker Desktop·Python requests·Go 1.26 이상에서 아래 명령으로 검증한다.
+
+```shell
+./gradlew test bootJar
+docker build -t prguard-aws-runner:verify runner
+python cli/tests/sqs_pr_flow.py --image prguard-aws-runner:verify
+```
+
 ## 홈페이지 설치 경로를 로컬에서 검증하기
 
 1. API 서버에 `prguard.agent.public-sandbox=true`와 운영 API 토큰을 설정한다. 등록된 `dongguk-creative-fusion-2026/pr-guard-sandbox` 프로젝트의 댓글, 원격 실행을 끈다. 공개 모드는 기본으로 꺼져 있다.

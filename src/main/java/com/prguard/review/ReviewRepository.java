@@ -151,6 +151,7 @@ public class ReviewRepository {
     public Optional<String> changeEvidence(long reviewId) {
         return jdbc.sql("""
                         SELECT jsonb_build_object(
+                            'awsSourceCost', context->'awsSourceCost',
                             'files', context->'files',
                             'baseSha', context->'baseSha',
                             'changedMethodCount', CASE WHEN jsonb_typeof(context->'changedMethods') = 'array'

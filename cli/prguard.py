@@ -11,7 +11,7 @@ from urllib.parse import urlsplit, urlencode
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 import webbrowser
 
-from credentials import Credentials
+import sqs_cost
 
 
 class Failure(Exception):
@@ -35,6 +35,7 @@ def checked_url(raw):
 
 class Client:
     def __init__(self, origin):
+        from credentials import Credentials
         url = checked_url(origin)
         if url.path not in {"", "/"} or url.query or url.fragment:
             raise Failure("INVALID_URL", "API 서버의 기본 주소를 설정하세요.")
@@ -180,6 +181,29 @@ def doctor(client):
         checks["api"] = exc.code
     return checks
 
+def cost_table(report):
+    from decimal import Decimal
+    review = report.get("costReview") or {}
+    runs = review.get("monthlyRuns")
+    basis = f" (월 {runs:,}회 가정)" if runs is not None else ""
+    lines = [f"| 서비스 | 변경 전 → 변경 후 | 예상 월 증액{basis} |", "|---|---|---:|"]
+    labels = {"sqs": "SQS", "s3": "S3", "lambda": "Lambda", "secretsmanager": "Secrets Manager",
+              "kms": "KMS", "sns": "SNS", "dynamodb": "DynamoDB"}
+    for item in review.get("items", []):
+        row = item["change"]
+        delta = item["monthlyDeltaUsd"]
+        amount = "산정 보류"
+        if delta is not None:
+            value = Decimal(str(delta))
+            precision = max(2, -value.normalize().as_tuple().exponent) if abs(value) < 0.01 else 2
+            amount = f"{'+' if value >= 0 else '−'}${abs(value):,.{precision}f}"
+        service = labels.get(row["service"], row["service"])
+        lines.append(f"| {service} | `{row['operation']}` {row['unit']} "
+                     f"{row['before']:,} → {row['after']:,} | {amount} |")
+    if report.get("reportUrl"):
+        lines.extend(["", f"[상세 보고서]({report['reportUrl']})"])
+    return "\n".join(lines)
+
 
 def main():
     common = argparse.ArgumentParser(add_help=False)
@@ -191,6 +215,7 @@ def main():
         epilog=f"사용 예\n  {example}\n  prguard result 1 --wait 20 --json\n\n"
                "공개 샌드박스는 로그인 없이 사용할 수 있습니다. 각 명령에 --help를 붙이면 상세 사용법을 볼 수 있습니다.")
     commands = parser.add_subparsers(dest="command", required=True)
+    sqs_cost.add_parser(commands, common)
     auth = commands.add_parser("auth", parents=[common], help="로그인과 로그아웃").add_subparsers(dest="action", required=True)
     login = auth.add_parser("login", parents=[common], help="GitHub 계정 연결",
                             description="브라우저에서 승인한 뒤 같은 명령을 다시 실행하면 연결을 완료합니다.")
@@ -203,9 +228,11 @@ def main():
     analyze.add_argument("url", metavar="PR_URL", help="연결된 저장소의 열린 GitHub PR 주소 또는 번호")
     review = commands.add_parser("review", parents=[common], help="기존 PR 리뷰 조회 (분석을 시작하지 않음)")
     review.add_argument("url", metavar="PR_URL", help="연결된 저장소의 GitHub PR 주소 또는 번호")
+    sqs_cost.pricing_options(analyze)
     result = commands.add_parser("result", parents=[common], help="분석 ID로 진행 상태와 결과 조회",
                                  description="DONE이면 판정과 근거를 반환합니다. PENDING 또는 RUNNING이면 같은 ID로 다시 조회하세요.")
     result.add_argument("id", type=int, metavar="ANALYSIS_ID", help="analyze 응답의 analysisId")
+    sqs_cost.pricing_options(result)
     result.add_argument("--wait", type=int, default=0, metavar="SECONDS", help="조회 시 기다릴 시간 (0~60초, 기본 0초)")
     commands.add_parser("doctor", parents=[common], help="Git, 서버 연결과 로그인 상태 확인")
     commands.add_parser("projects", parents=[common], help="접근 가능한 프로젝트 목록")
@@ -224,8 +251,14 @@ def main():
             command.add_argument("--rule", required=True, choices=["post-author-preserved-on-update"])
     for command in (review, analyze):
         command.add_argument("--repo", help="PR 번호 사용 시 소유자/저장소 지정")
+
+    for command in (review, analyze, result):
+        command.add_argument("--chat", action="store_true", help="완료된 리뷰를 비용 표와 보고서 링크로 출력합니다.")
     args = parser.parse_args()
     try:
+        if args.command == "cost":
+            print(json.dumps(sqs_cost.compare(args)))
+            return 0
         origin_file = Path(__file__).with_name("api-origin.txt")
         default = origin_file.read_text(encoding="utf8").strip() if origin_file.is_file() else "http://localhost:8080"
         client = Client(os.environ.get("PRGUARD_API_URL", default))
@@ -248,13 +281,25 @@ def main():
                     payload.update(ruleId=args.rule, headSha=args.head)
                 data = client.request("POST", path, payload, authenticated=True)
         elif args.command == "analyze":
+            rate = sqs_cost.validate_pricing(args)
             data = client.analysis_request("POST", "analyses", {"prUrl": pull_url(args.url, args.repo)})
         elif args.command == "review":
             data = client.analysis_request("GET", "analyses/lookup?" + urlencode({"prUrl": pull_url(args.url, args.repo)}))
         else:
             if args.id <= 0 or not 0 <= args.wait <= 60:
                 raise Failure("INVALID_ARGUMENT", "양수 ID와 0~60초 대기 시간을 지정하세요.")
+            rate = sqs_cost.validate_pricing(args)
             data = client.result(args.id, args.wait)
+        if args.command in {"result", "analyze"}:
+            cost = data.get("sqsCost")
+            if cost and cost.get("status") == "MEASURED" and args.monthly_runs is not None:
+                cost["projection"] = sqs_cost.project(args, rate, cost["base"]["sample"]["requestUnits"],
+                                                      cost["head"]["sample"]["requestUnits"])
+            if cost and cost.get("status") in {"MEASURED", "NO_SENDS_OBSERVED"}:
+                data["awsCost"] = sqs_cost.comparison(cost["base"]["sample"], cost["head"]["sample"], args,
+                                                       cost.get("projection"))
+            elif cost:
+                data["awsCost"] = {"status": cost["status"]}
     except Failure as exc:
         print(json.dumps({"code": exc.code, "message": exc.args[0]}))
         if exc.code in {"AUTH_REQUIRED", "AUTH_DENIED", "AUTH_EXPIRED", "FORBIDDEN"}:
@@ -267,6 +312,16 @@ def main():
     except (OSError, ValueError, KeyError, TypeError):
         print(json.dumps({"code": "CLI_ERROR", "message": "서버 응답 또는 로컬 설정을 확인하세요."}))
         return 4
+    if args.command in {"result", "analyze"} and data.get("status") == "DONE":
+        data["costSummaryMarkdown"] = cost_table(data)
+        if args.chat and not args.json:
+            print(data["costSummaryMarkdown"])
+            return 0
+    if args.command == "review" and (review := data.get("review")) and review.get("status") == "DONE":
+        review["costSummaryMarkdown"] = cost_table(review)
+        if args.chat and not args.json:
+            print(review["costSummaryMarkdown"])
+            return 0
     print(json.dumps(data))
     return 0
 

@@ -80,6 +80,7 @@ report() {
   [ -n "${EVIDENCE_DROPPED:-}" ] && args+=(-F "evidenceDropped=$EVIDENCE_DROPPED")
   [ -n "${SONAR_TASK:-}" ] && args+=(-F "sonarTask=$SONAR_TASK")
   [ -n "${SONAR_ERROR:-}" ] && args+=(-F "sonarError=$SONAR_ERROR")
+  [ -s "$WORK/sqs-cost.json" ] && args+=(-F "sqsCost=@$WORK/sqs-cost.json;type=application/json")
   [ -f "$LOG" ] && tail -c 20000 "$LOG" > "$WORK/log-tail.txt" && args+=(-F "log=@$WORK/log-tail.txt;type=text/plain")
   # 실패한 테스트를 다시 돌렸으면 첫 결과는 first/ 에 있다
   local results="$WORK/src"
@@ -485,6 +486,18 @@ if has_reports; then
   sonar_scan
 elif [ "${#SONAR_PROPS[@]}" -gt 0 ]; then
   SONAR_ERROR="빌드 · 테스트가 돌지 않아 스캔하지 않음"
+fi
+
+# Each side uses its committed scenario and fixtures in a clean checkout.
+# Keep cost traffic separate from selected tests, retries, and mutation runs.
+if git cat-file -e "$SHA:.prguard/aws-cost-scenario/run.sh" 2>/dev/null ||
+   git cat-file -e "$SHA:.prguard/sqs-scenario/run.sh" 2>/dev/null; then
+  progress cost "AWS 비용 시나리오 실행"
+  if git clone --quiet --no-checkout --no-hardlinks . "$WORK/cost-src" >>"$LOG" 2>&1 &&
+     git -C "$WORK/cost-src" checkout --quiet --detach "$SHA" >>"$LOG" 2>&1; then
+    timeout --kill-after=5 200 python3 /opt/prguard/sqs_capture.py "$WORK/cost-src" \
+      >"$WORK/sqs-cost.json" 2>>"$LOG" || echo "SQS 시나리오 실행 실패" >>"$LOG"
+  fi
 fi
 
 progress reporting "결과 보내는 중"

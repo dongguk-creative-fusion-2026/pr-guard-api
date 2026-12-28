@@ -3,9 +3,11 @@ import argparse
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import shlex
 import shutil
+import subprocess
 import tempfile
 from urllib.request import urlopen
 from urllib.parse import urlsplit
@@ -40,8 +42,23 @@ def build(args, tmp):
         with ZipFile(io.BytesIO(runtime)) as files:
             files.extractall(payload)
         (payload / "prguard.ps1").write_text('& "$PSScriptRoot/python.exe" "$PSScriptRoot/prguard.py" @args\nexit $LASTEXITCODE\n')
-    for name in ["prguard.py", "credentials.py"]:
+    for name in ["prguard.py", "credentials.py", "sqs_cost.py", "aws_usage.py", "aws-request-prices.json"]:
         shutil.copyfile(CLI / name, payload / name)
+    shutil.copyfile(CLI.parent / "runner" / "sqs_capture.py", payload / "sqs_capture.py")
+    shutil.copyfile(CLI.parent / "runner" / "aws_capture.py", payload / "aws_capture.py")
+    engine = CLI / "costengine"
+    platforms = ("linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64") if target == "posix" else (
+        target.replace("windows/", "linux/"),)
+    for platform in platforms:
+        system, arch = platform.split("/")
+        name = f"cost-engine-{system}-{arch}"
+        subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-mod=readonly",
+                        "-o", str((payload / name).resolve()), "."], cwd=engine, check=True,
+                       env={**os.environ, "GOOS": system, "GOARCH": arch, "CGO_ENABLED": "0"})
+    for notice in engine.glob("CloudCostTree-*.txt"):
+        shutil.copyfile(notice, payload / notice.name)
+    goroot = subprocess.check_output(["go", "env", "GOROOT"], text=True).strip()
+    shutil.copyfile(Path(goroot) / "LICENSE", payload / "Go-LICENSE.txt")
     args.output.mkdir(parents=True, exist_ok=True)
     package = tmp / ("prguard-" + target.replace("/", "-") + ".zip")
     archive(payload, package)

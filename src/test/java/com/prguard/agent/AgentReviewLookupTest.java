@@ -31,7 +31,7 @@ class AgentReviewLookupTest {
         when(pull.head().sha()).thenReturn("current-sha");
         when(reviews.latestForPull(3L, 24)).thenReturn(Optional.empty());
         var controller = new AgentAnalysisController(access, projects, github, tracker, worker,
-                reviews, mock(FindingRepository.class), new WebLinks(null), null, null, null);
+                reviews, mock(FindingRepository.class), new WebLinks(null), null, null, null, null, null);
         var result = controller.lookup("Bearer token", "https://github.com/owner/repo/pull/24");
         assertThat(result.currentHeadSha()).isEqualTo("current-sha");
         assertThat(result.review()).isNull();
