@@ -58,6 +58,8 @@ public final class QueryReview {
     private static final class Repeat {
         Issue worst;
         final String caller;
+        /** PR Guard 가 채운 데이터에서만 나왔다 */
+        boolean seeded = true;
         final List<String> where = new ArrayList<>();
 
         Repeat(String caller) {
@@ -86,11 +88,17 @@ public final class QueryReview {
             List<Unit> was = before.getOrDefault(e.getKey(), List.of());
             for (int i = 0; i < now.size(); i++) {
                 Unit h = now.get(i);
-                boolean newTest = h.test() != null && !base.classes().contains(QueryTrace.outer(h.test()));
+                boolean probe = h.test() != null && EvidenceTest.isEvidence(h.test());
+                // 관측 테스트는 양쪽에서 똑같이 도므로 base 에 없는 요청은 이번 PR 이 새로 만든 API 다
+                boolean newTest = h.test() != null && !base.classes().contains(QueryTrace.outer(h.test()))
+                        || probe && h.request() != null && was.isEmpty();
                 Unit b = i < was.size() ? was.get(i) : null;
                 String reason = newTest ? null : incomparable(h, b, was.size() == now.size(), base, head, changedTests);
                 if (h.failed()) {
                     reason = "요청이 실패했거나 기록이 일부 빠짐";
+                } else if (probe && h.status() != null && h.status() >= 400) {
+                    // 값이 맞지 않아 앱의 조회까지 가지 못했다. 쿼리가 적다고 문제없는 것이 아니다
+                    reason = "자동으로 만든 요청이 성공하지 못함";
                 }
                 if (reason != null) {
                     unmeasured.merge(reason, 1, Integer::sum);
@@ -114,6 +122,7 @@ public final class QueryReview {
                     }
                     Repeat repeat = repeats.computeIfAbsent(issue.rule() + "|" + issue.sql() + "|" + caller,
                             k -> new Repeat(caller));
+                    repeat.seeded &= probe;
                     if (repeat.worst == null || growth(issue) > growth(repeat.worst)) {
                         repeat.worst = issue;
                         repeat.where.add(0, label);
@@ -122,7 +131,7 @@ public final class QueryReview {
                     }
                 }
                 if (newTest && !found) {
-                    unmeasured.merge("새 테스트라 비교할 base 기록이 없음", 1, Integer::sum);
+                    unmeasured.merge(probe ? "새 API 라 비교할 base 기록이 없음" : "새 테스트라 비교할 base 기록이 없음", 1, Integer::sum);
                     continue;
                 }
                 measured++;
@@ -214,6 +223,9 @@ public final class QueryReview {
                 .append(r.worst.base()).append("번 → ").append(r.worst.head()).append("번\n쿼리: ").append(cut(r.worst.sql()));
         if (r.caller != null) {
             evidence.append("\n실행한 곳: ").append(r.caller);
+        }
+        if (r.seeded) {
+            evidence.append("\n조건: PR Guard 가 자동으로 만든 요청과 데이터");
         }
         List<String> others = r.where.stream().skip(1).distinct().filter(w -> !w.equals(r.where.get(0))).toList();
         if (!others.isEmpty()) {

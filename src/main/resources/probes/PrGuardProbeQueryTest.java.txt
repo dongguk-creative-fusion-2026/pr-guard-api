@@ -1,0 +1,1024 @@
+${PACKAGE}import java.io.IOException;
+import java.lang.annotation.Annotation;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.DefaultParameterNameDiscoverer;
+import org.springframework.core.MethodParameter;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ValueConstants;
+import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.method.HandlerMethod;
+
+/**
+ * PR Guard 쿼리 리뷰: 테이블 구조를 읽어 데이터를 채우고 조회(GET) API 를 한 번씩 부른다. 판정하지 않는다.
+ * 실행된 SQL 은 호출 기록 에이전트가 남기고, base 와 head 의 기록을 PR Guard 가 비교한다.
+ *
+ * 러너가 띄운 임시 PostgreSQL 에서만 돈다. 레포의 테스트가 데이터에 영향받지 않게 이 테스트만의 DB 를 따로 만든다.
+ */
+@SpringBootTest${PROFILES}
+@EnabledIfEnvironmentVariable(named = "PRGUARD_TEMP_DB", matches = "on")
+class PrGuardProbeQueryTest {
+
+    private static final String DATABASE = "prguard_query";
+    /** 이번 PR 이 바꾼 메서드. 이 핸들러부터 부른다 */
+    private static final Set<String> CHANGED = Set.of(${CHANGED});
+    private static final int MAX_REQUESTS = 100;
+    private static final long MAX_MILLIS = 60_000;
+
+    @Autowired
+    WebApplicationContext context;
+
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) throws SQLException {
+        String server = System.getenv("SPRING_DATASOURCE_URL");
+        try (Connection c = DriverManager.getConnection(server, System.getenv("SPRING_DATASOURCE_USERNAME"),
+                System.getenv("SPRING_DATASOURCE_PASSWORD")); Statement s = c.createStatement()) {
+            s.execute("drop database if exists " + DATABASE + " with (force)");
+            s.execute("create database " + DATABASE);
+        }
+        registry.add("spring.datasource.url", () -> server.substring(0, server.lastIndexOf('/') + 1) + DATABASE);
+    }
+
+    @Test
+    @Timeout(value = 150, unit = TimeUnit.SECONDS)
+    void queries() throws Exception {
+        List<String> log = new ArrayList<>();
+        try {
+            Seed seed = new Seed(log);
+            try (Connection c = context.getBean(DataSource.class).getConnection()) {
+                // 앱이 다른 DB 를 보고 있으면 손대지 않는다
+                if (!c.getMetaData().getURL().contains("/" + DATABASE)) {
+                    log.add("데이터를 넣지 않음: 앱이 임시 DB 를 쓰지 않음");
+                    return;
+                }
+                seed.fill(c, new Entities(context));
+            }
+            request(seed, log);
+        } finally {
+            write(log);
+        }
+    }
+
+    // ── 요청 ─────────────────────────────────────────────────────────
+
+    private record Target(String path, HandlerMethod handler, boolean changed) {
+    }
+
+    private void request(Seed seed, List<String> log) {
+        MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).build();
+        Login login = new Login(context, seed);
+        Map<Integer, Integer> statuses = new LinkedHashMap<>();
+        List<String> problems = new ArrayList<>();
+        long deadline = System.currentTimeMillis() + MAX_MILLIS;
+        List<Target> targets = targets();
+        int sent = 0;
+        for (Target t : targets) {
+            if (sent >= MAX_REQUESTS || System.currentTimeMillis() > deadline) {
+                break;
+            }
+            sent++;
+            int status;
+            try {
+                MockHttpServletRequestBuilder request = build(t, seed);
+                Object user = login.apply();
+                if (user instanceof java.security.Principal principal) {
+                    request.principal(principal);
+                }
+                status = mvc.perform(request).andReturn().getResponse().getStatus();
+            } catch (Throwable e) {
+                Throwable cause = e;
+                while (cause.getCause() != null && cause.getCause() != cause) {
+                    cause = cause.getCause();
+                }
+                status = 500;
+                problems.add("  " + t.path() + ": " + cause.getClass().getSimpleName() + " " + cut(cause.getMessage()));
+            } finally {
+                login.clear();
+            }
+            statuses.merge(status, 1, Integer::sum);
+            if (status >= 400 && (problems.isEmpty() || !problems.get(problems.size() - 1).startsWith("  " + t.path() + ":"))) {
+                problems.add("  " + t.path() + ": " + status);
+            }
+        }
+        log.add("조회 API " + targets.size() + "개 중 " + sent + "개 호출, 응답 코드별 " + statuses);
+        log.addAll(problems.subList(0, Math.min(problems.size(), 30)));
+    }
+
+    /** 앱이 실제로 등록한 GET 핸들러. 프레임워크 · 문서 도구가 등록한 것은 뺀다 */
+    private List<Target> targets() {
+        List<Target> out = new ArrayList<>();
+        if (!context.containsBean("requestMappingHandlerMapping")) {
+            return out;
+        }
+        Object handlers = invoke(context.getBean("requestMappingHandlerMapping"), "getHandlerMethods");
+        for (Map.Entry<?, ?> e : handlers instanceof Map<?, ?> m ? m.entrySet() : Set.<Map.Entry<?, ?>>of()) {
+            HandlerMethod handler = (HandlerMethod) e.getValue();
+            String type = handler.getBeanType().getName();
+            if (type.startsWith("org.springframework.") || type.startsWith("org.springdoc.") || type.startsWith("springfox.")
+                    || type.startsWith("io.swagger.") || type.startsWith("de.codecentric.")) {
+                continue;
+            }
+            // 끝나지 않는 응답
+            String returns = handler.getMethod().getReturnType().getSimpleName();
+            if (returns.endsWith("Emitter") || returns.equals("StreamingResponseBody") || returns.equals("Flux")) {
+                continue;
+            }
+            Object methods = invoke(invoke(e.getKey(), "getMethodsCondition"), "getMethods");
+            if (!(methods instanceof Collection<?> ms) || !ms.isEmpty() && ms.stream().noneMatch(x -> x.toString().equals("GET"))) {
+                continue;
+            }
+            Object patterns = invoke(e.getKey(), "getPatternValues");
+            if (!(patterns instanceof Collection<?> ps)) {
+                continue;
+            }
+            boolean changed = CHANGED.contains(type + "#" + handler.getMethod().getName());
+            ps.stream().map(String::valueOf).filter(p -> !p.contains("*")).sorted().findFirst()
+                    .ifPresent(p -> out.add(new Target(p.isEmpty() ? "/" : p, handler, changed)));
+        }
+        out.sort(Comparator.comparing((Target t) -> !t.changed()).thenComparing(Target::path)
+                .thenComparing(t -> t.handler().getMethod().toString()));
+        return out;
+    }
+
+    private static final Pattern VARIABLE = Pattern.compile("\\{([^/{}:]+)(?::(?:[^{}]|\\{[^{}]*})*)?}");
+
+    private static MockHttpServletRequestBuilder build(Target t, Seed seed) {
+        Map<String, Class<?>> types = new HashMap<>();
+        Map<String, String> params = new LinkedHashMap<>();
+        DefaultParameterNameDiscoverer names = new DefaultParameterNameDiscoverer();
+        String owner = segmentBefore(t.path(), t.path().length());
+        for (MethodParameter p : t.handler().getMethodParameters()) {
+            p.initParameterNameDiscovery(names);
+            PathVariable path = p.getParameterAnnotation(PathVariable.class);
+            RequestParam query = p.getParameterAnnotation(RequestParam.class);
+            if (path != null) {
+                types.put(first(path.value(), path.name(), p.getParameterName()), p.getParameterType());
+            } else if (query != null ? query.required() && query.defaultValue().equals(ValueConstants.DEFAULT_NONE)
+                    && p.getParameterType() != java.util.Optional.class && !Map.class.isAssignableFrom(p.getParameterType())
+                    : p.getParameterType().isPrimitive()) {
+                String name = query == null ? p.getParameterName() : first(query.value(), query.name(), p.getParameterName());
+                Class<?> type = p.getParameterType();
+                if (Collection.class.isAssignableFrom(type)) {
+                    Class<?> item = p.nested().getNestedParameterType();
+                    type = item == Object.class ? String.class : item;
+                } else if (type.isArray()) {
+                    type = type.getComponentType();
+                }
+                if (name != null) {
+                    params.put(name, seed.value(name, owner, type));
+                }
+            }
+        }
+        List<Object> values = new ArrayList<>();
+        Matcher m = VARIABLE.matcher(t.path());
+        while (m.find()) {
+            values.add(seed.value(m.group(1), segmentBefore(t.path(), m.start()), types.getOrDefault(m.group(1), Object.class)));
+        }
+        MockHttpServletRequestBuilder request = MockMvcRequestBuilders.get(VARIABLE.matcher(t.path()).replaceAll("{$1}"),
+                values.toArray());
+        params.forEach((k, v) -> request.param(k, v));
+        return request;
+    }
+
+    /** /api/posts/{id}/comments 에서 {id} 앞의 posts */
+    private static String segmentBefore(String path, int end) {
+        String owner = "";
+        for (String s : path.substring(0, end).split("/")) {
+            if (!s.isEmpty() && !s.contains("{")) {
+                owner = s;
+            }
+        }
+        return owner;
+    }
+
+    private static String first(String... values) {
+        for (String v : values) {
+            if (v != null && !v.isEmpty()) {
+                return v;
+            }
+        }
+        return null;
+    }
+
+    /** Spring Security 가 있으면 넣어 둔 사용자로 로그인한 것처럼 부른다 */
+    private static final class Login {
+
+        private Object authentication;
+        private Class<?> holder;
+
+        Login(WebApplicationContext context, Seed seed) {
+            try {
+                ClassLoader loader = context.getClassLoader();
+                holder = Class.forName("org.springframework.security.core.context.SecurityContextHolder", true, loader);
+                Object authorities = Class.forName("org.springframework.security.core.authority.AuthorityUtils", true, loader)
+                        .getMethod("createAuthorityList", String[].class)
+                        .invoke(null, (Object) new String[] {"ROLE_USER", "ROLE_ADMIN", "USER", "ADMIN"});
+                List<String> names = seed.logins();
+                Object principal = null;
+                // 앱이 직접 만든 사용자 정보 타입을 쓰면 그것을 얻는다
+                Class<?> service = Class.forName("org.springframework.security.core.userdetails.UserDetailsService", true, loader);
+                for (Object s : context.getBeansOfType(service).values()) {
+                    for (String name : names) {
+                        if (principal == null) {
+                            try {
+                                principal = service.getMethod("loadUserByUsername", String.class).invoke(s, name);
+                            } catch (InvocationTargetException e) {
+                                // 이 이름으로는 찾지 못함
+                            }
+                        }
+                    }
+                }
+                if (principal == null) {
+                    principal = Class.forName("org.springframework.security.core.userdetails.User", true, loader)
+                            .getConstructor(String.class, String.class, Collection.class)
+                            .newInstance(names.isEmpty() ? "user" : names.get(0), "", authorities);
+                }
+                authentication = Class.forName("org.springframework.security.authentication.UsernamePasswordAuthenticationToken",
+                        true, loader).getConstructor(Object.class, Object.class, Collection.class)
+                        .newInstance(principal, "", authorities);
+            } catch (ReflectiveOperationException | LinkageError | RuntimeException e) {
+                authentication = null;
+            }
+        }
+
+        Object apply() throws ReflectiveOperationException {
+            if (authentication != null) {
+                Object security = holder.getMethod("createEmptyContext").invoke(null);
+                for (Method m : holder.getMethods()) {
+                    if (m.getName().equals("setContext")) {
+                        Class<?> type = m.getParameterTypes()[0];
+                        for (Method set : type.getMethods()) {
+                            if (set.getName().equals("setAuthentication")) {
+                                set.invoke(security, authentication);
+                            }
+                        }
+                        m.invoke(null, security);
+                    }
+                }
+            }
+            return authentication;
+        }
+
+        void clear() {
+            if (authentication != null) {
+                try {
+                    holder.getMethod("clearContext").invoke(null);
+                } catch (ReflectiveOperationException e) {
+                    // 다음 요청이 덮어쓴다
+                }
+            }
+        }
+    }
+
+    // ── 데이터 ───────────────────────────────────────────────────────
+
+    private static final class Column {
+        String name;
+        /** cast 에 쓰는 전체 타입 (character varying(50)) */
+        String type;
+        /** 타입 이름 (varchar) */
+        String base;
+        boolean array;
+        boolean notNull;
+        /** DB 가 스스로 채운다 (identity · 계산 컬럼 · 기본값) */
+        boolean automatic;
+        boolean key;
+        int modifier;
+        List<String> allowed;
+        Long min;
+        Long max;
+        /** 외래키는 없지만 JPA 연관이 가리키는 테이블 */
+        Table references;
+        boolean discriminator;
+    }
+
+    /** 다른 테이블을 가리키는 컬럼 묶음. columns 는 이 테이블 컬럼 → 상대 컬럼 */
+    private record Reference(String table, Map<String, String> columns) {
+    }
+
+    private static final class Table {
+        String id;
+        String name;
+        final Map<String, Column> columns = new LinkedHashMap<>();
+        final List<Reference> references = new ArrayList<>();
+        final List<String> keys = new ArrayList<>();
+        List<Map<String, String>> rows = new ArrayList<>();
+    }
+
+    /**
+     * 테이블 구조(컬럼 · 외래키 · enum · CHECK)만 보고 데이터를 만든다. base 와 head 에 같은 데이터가 들어가야 하므로 난수를 쓰지 않는다.
+     *
+     * 외래키가 있으면 두 모양을 섞는다: 부모가 모두 다른 행(목록에서 연관을 하나씩 조회하는지 드러난다)과
+     * 첫 부모에 몰린 행(상세 화면에서 자식을 하나씩 조회하는지 드러난다).
+     */
+    private static final class Seed {
+
+        private static final int ROWS = 20;
+        /** 이만큼 들어 있으면 앱이 넣은 데이터를 그대로 쓴다 */
+        private static final int ENOUGH = 5;
+        private static final int MAX_TABLES = 200;
+        private static final Pattern SKIPPED = Pattern.compile(
+                "flyway_.*|databasechangelog(lock)?|shedlock|qrtz_.*|batch_.*|spring_session.*", Pattern.CASE_INSENSITIVE);
+        private static final Pattern LITERAL = Pattern.compile("'((?:[^']|'')*)'");
+        private static final Pattern BOUND = Pattern.compile("(>=|<=|>|<) \\(?'?(-?\\d{1,18})\\b");
+        private static final Pattern NEGATIVE = Pattern.compile(
+                ".*(delet|remov|block|hidden|hide|lock|expired|disabl|withdraw|cancel|private|secret|banned|suspend).*");
+
+        private final Map<String, Table> tables = new LinkedHashMap<>();
+        private final List<String> log;
+        private final LocalDateTime now = LocalDateTime.now().withNano(0);
+
+        Seed(List<String> log) {
+            this.log = log;
+        }
+
+        void fill(Connection c, Entities entities) throws SQLException {
+            c.setAutoCommit(true);
+            read(c);
+            entities.describe(tables.values());
+            tables.values().forEach(this::guessReferences);
+            int filled = 0;
+            int rows = 0;
+            for (Table t : ordered()) {
+                t.rows = load(c, t);
+                if (t.rows.size() < ENOUGH) {
+                    int added = insert(c, t);
+                    t.rows = load(c, t);
+                    rows += added;
+                    filled += added > 0 ? 1 : 0;
+                }
+            }
+            log.add(0, "테이블 " + tables.size() + "개 중 " + filled + "개에 데이터 " + rows + "행을 넣음");
+        }
+
+        // 구조 읽기
+
+        private void read(Connection c) throws SQLException {
+            Map<String, List<String>> enums = new HashMap<>();
+            query(c, "select enumtypid::text, enumlabel from pg_enum order by enumtypid, enumsortorder",
+                    r -> enums.computeIfAbsent(r.getString(1), k -> new ArrayList<>()).add(r.getString(2)));
+            query(c, """
+                    select c.oid::text, n.nspname, c.relname, a.attname, format_type(a.atttypid, a.atttypmod),
+                           coalesce(b.typname, t.typname), coalesce(b.oid, t.oid)::text, t.typcategory = 'A',
+                           a.attnotnull or t.typnotnull, a.attidentity <> '' or a.attgenerated <> '' or a.atthasdef,
+                           case when t.typtype = 'd' then t.typtypmod else a.atttypmod end
+                    from pg_class c
+                    join pg_namespace n on n.oid = c.relnamespace
+                    join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+                    join pg_type t on t.oid = a.atttypid
+                    left join pg_type b on t.typtype = 'd' and b.oid = t.typbasetype
+                    where c.relkind in ('r', 'p') and not c.relispartition
+                      and n.nspname not in ('pg_catalog', 'information_schema') and n.nspname not like 'pg\\_%'
+                    order by n.nspname, c.relname, a.attnum""", r -> {
+                if (SKIPPED.matcher(r.getString(3)).matches() || !tables.containsKey(r.getString(1)) && tables.size() >= MAX_TABLES) {
+                    return;
+                }
+                Table t = tables.computeIfAbsent(r.getString(1), k -> new Table());
+                t.id = id(r.getString(2)) + "." + id(r.getString(3));
+                t.name = r.getString(3);
+                Column col = new Column();
+                col.name = r.getString(4);
+                col.type = r.getString(5);
+                col.base = r.getString(6);
+                col.allowed = enums.get(r.getString(7));
+                col.array = r.getBoolean(8);
+                col.notNull = r.getBoolean(9);
+                col.automatic = r.getBoolean(10);
+                col.modifier = r.getInt(11);
+                t.columns.put(col.name, col);
+            });
+            query(c, """
+                    select k.conrelid::text, k.contype::text, k.confrelid::text, pg_get_constraintdef(k.oid),
+                           (select string_agg(a.attname, chr(1) order by u.o) from unnest(k.conkey) with ordinality u(n, o)
+                              join pg_attribute a on a.attrelid = k.conrelid and a.attnum = u.n),
+                           (select string_agg(a.attname, chr(1) order by u.o) from unnest(k.confkey) with ordinality u(n, o)
+                              join pg_attribute a on a.attrelid = k.confrelid and a.attnum = u.n)
+                    from pg_constraint k where k.contype in ('p', 'f', 'c') and k.conrelid <> 0 order by k.conname""", r -> {
+                Table t = tables.get(r.getString(1));
+                if (t == null || r.getString(5) == null) {
+                    return;
+                }
+                String[] own = r.getString(5).split("\u0001");
+                switch (r.getString(2)) {
+                    case "p" -> {
+                        for (String name : own) {
+                            t.keys.add(name);
+                            t.columns.get(name).key = true;
+                        }
+                    }
+                    case "f" -> {
+                        String[] theirs = r.getString(6).split("\u0001");
+                        Map<String, String> pairs = new LinkedHashMap<>();
+                        for (int i = 0; i < own.length; i++) {
+                            pairs.put(own[i], theirs[i]);
+                        }
+                        if (tables.containsKey(r.getString(3))) {
+                            t.references.add(new Reference(r.getString(3), pairs));
+                        }
+                    }
+                    default -> {
+                        if (own.length == 1) {
+                            check(t.columns.get(own[0]), r.getString(4));
+                        }
+                    }
+                }
+            });
+        }
+
+        /** CHECK (status IN ('A', 'B')) · CHECK (score BETWEEN 1 AND 5) 에서 넣을 수 있는 값을 읽는다 */
+        private static void check(Column c, String definition) {
+            if (definition.contains("~")) {
+                return;
+            }
+            if (!numeric(c)) {
+                List<String> values = new ArrayList<>();
+                Matcher m = LITERAL.matcher(definition);
+                while (definition.contains("ARRAY[") && m.find()) {
+                    values.add(m.group(1).replace("''", "'"));
+                }
+                if (!values.isEmpty() && c.allowed == null) {
+                    c.allowed = values;
+                }
+                return;
+            }
+            Matcher m = BOUND.matcher(definition);
+            while (m.find()) {
+                long bound = Long.parseLong(m.group(2));
+                switch (m.group(1)) {
+                    case ">=" -> c.min = bound;
+                    case ">" -> c.min = bound + 1;
+                    case "<=" -> c.max = bound;
+                    default -> c.max = bound - 1;
+                }
+            }
+        }
+
+        /** 외래키를 걸지 않은 레포: post_id 처럼 이름이 다른 테이블을 가리키면 그 기본키로 채운다 */
+        private void guessReferences(Table t) {
+            for (Column c : t.columns.values()) {
+                String stem = c.name.replaceFirst("(?i)_(id|no|seq|idx)$", "");
+                if (t.references.stream().anyMatch(r -> r.columns().containsKey(c.name))) {
+                    continue;
+                }
+                Table other = c.references != null ? c.references : stem.equals(c.name) ? null : find(stem);
+                if (other != null && other.keys.size() == 1 && !(other == t && c.key)) {
+                    t.references.add(new Reference(oid(other), Map.of(c.name, other.keys.get(0))));
+                }
+            }
+        }
+
+        private String oid(Table t) {
+            return tables.entrySet().stream().filter(e -> e.getValue() == t).map(Map.Entry::getKey).findFirst().orElseThrow();
+        }
+
+        /** 부모부터. 서로 가리키면 비워 둘 수 있는 쪽을 먼저 넣는다 */
+        private List<Table> ordered() {
+            List<Table> left = new ArrayList<>(tables.values());
+            List<Table> out = new ArrayList<>();
+            while (!left.isEmpty()) {
+                Table next = left.stream().filter(t -> waiting(t, left).isEmpty()).findFirst()
+                        .or(() -> left.stream().filter(t -> waiting(t, left).stream().allMatch(r -> optional(t, r))).findFirst())
+                        .orElse(left.get(0));
+                left.remove(next);
+                out.add(next);
+            }
+            return out;
+        }
+
+        private List<Reference> waiting(Table t, List<Table> left) {
+            return t.references.stream().filter(r -> tables.get(r.table()) != t && left.contains(tables.get(r.table()))).toList();
+        }
+
+        private static boolean optional(Table t, Reference r) {
+            return r.columns().keySet().stream().noneMatch(name -> t.columns.get(name).notNull);
+        }
+
+        // 넣기
+
+        private int insert(Connection c, Table t) {
+            int blocks = 1 + Math.min(t.references.size(), 3);
+            long offset = t.rows.size();
+            int added = 0;
+            String problem = null;
+            for (int r = 0; r < ROWS * blocks; r++) {
+                int i = r / blocks;
+                int block = r % blocks;
+                if (added == 0 && r >= 5 && problem != null) {
+                    break;
+                }
+                if (added == 1 && t.rows.isEmpty()) {
+                    // 자기 자신을 가리키는 컬럼에 쓴다
+                    try {
+                        t.rows = load(c, t);
+                    } catch (SQLException e) {
+                        problem = e.getMessage();
+                    }
+                }
+                for (boolean plain : new boolean[] {false, true}) {
+                    try {
+                        insert(c, t, r, i, block, offset, plain);
+                        added++;
+                        break;
+                    } catch (SQLException e) {
+                        // 유일해야 하는 조합이 겹친 것은 문제가 아니다
+                        if ("23505".equals(e.getSQLState())) {
+                            break;
+                        }
+                        problem = e.getMessage();
+                    }
+                }
+            }
+            if (added == 0 && problem != null) {
+                log.add("  " + t.name + " 에 넣지 못함: " + cut(problem));
+            }
+            return added;
+        }
+
+        private void insert(Connection c, Table t, int r, int i, int block, long offset, boolean plain) throws SQLException {
+            Map<Column, String> values = new LinkedHashMap<>();
+            for (int g = 0; g < t.references.size(); g++) {
+                Reference ref = t.references.get(g);
+                Table parent = tables.get(ref.table());
+                boolean none = parent.rows.isEmpty() || parent == t && i % 2 == 0;
+                if (none && optional(t, ref)) {
+                    ref.columns().keySet().forEach(name -> values.put(t.columns.get(name), null));
+                    continue;
+                }
+                Map<String, String> row = parent.rows.isEmpty() ? Map.of()
+                        : parent.rows.get(block == g + 1 || parent == t ? 0 : i % parent.rows.size());
+                ref.columns().forEach((own, theirs) -> values.putIfAbsent(t.columns.get(own), row.get(theirs)));
+            }
+            for (Column col : t.columns.values()) {
+                if (!values.containsKey(col) && !col.automatic) {
+                    values.put(col, plain && !col.notNull ? null : make(t, col, r, offset, plain));
+                }
+            }
+            if (values.isEmpty()) {
+                try (Statement s = c.createStatement()) {
+                    s.execute("insert into " + t.id + " default values");
+                }
+                return;
+            }
+            StringBuilder names = new StringBuilder();
+            StringBuilder marks = new StringBuilder();
+            for (Column col : values.keySet()) {
+                names.append(names.isEmpty() ? "" : ", ").append(id(col.name));
+                marks.append(marks.isEmpty() ? "" : ", ").append("cast(? as ").append(col.type).append(")");
+            }
+            try (PreparedStatement p = c.prepareStatement("insert into " + t.id + " (" + names + ") values (" + marks + ")")) {
+                int n = 1;
+                for (String v : values.values()) {
+                    p.setString(n++, v);
+                }
+                p.executeUpdate();
+            }
+        }
+
+        private String make(Table t, Column c, int r, long offset, boolean plain) {
+            String name = c.name.toLowerCase(Locale.ROOT);
+            if (c.array) {
+                return "{}";
+            }
+            if (c.allowed != null && !c.allowed.isEmpty()) {
+                // 앞의 값(보통 기본 상태)을 많이, 나머지도 조금씩
+                return c.allowed.get(c.key ? r % c.allowed.size() : r % 4 == 3 ? r / 4 % c.allowed.size() : 0);
+            }
+            if (numeric(c)) {
+                long low = c.min != null ? c.min : c.max != null && c.max < 1 ? c.max : 1;
+                long size = c.max == null ? Long.MAX_VALUE : Math.max(1, c.max - low + 1);
+                if (c.base.equals("numeric") && c.modifier >= 4) {
+                    int digits = ((c.modifier - 4) >> 16 & 0xffff) - (c.modifier - 4 & 0x7ff);
+                    size = Math.min(size, digits <= 0 ? 1 : digits < 9 ? BigDecimal.TEN.pow(digits).longValue() - low : size);
+                }
+                return String.valueOf(plain && !c.key ? low : low + (r + (c.key ? offset : 0)) % Math.max(1, size));
+            }
+            boolean future = name.contains("expir") || name.contains("due") || name.contains("until") || name.startsWith("end");
+            LocalDateTime time = future ? now.plusDays(30).plusMinutes(r) : now.minusMinutes(r);
+            switch (c.base) {
+                case "bool":
+                    return String.valueOf(!NEGATIVE.matcher(name).matches());
+                case "date":
+                    // 비워 둘 수 있는 날짜는 보통 "아직 아님"(삭제 · 종료 시각)이다
+                    return c.notNull ? time.toLocalDate().toString() : null;
+                case "timestamp", "timestamptz":
+                    return c.notNull ? time.toString() : null;
+                case "time", "timetz":
+                    return time.toLocalTime().toString();
+                case "interval":
+                    return "1 day";
+                case "uuid":
+                    return UUID.nameUUIDFromBytes((t.name + "." + c.name + "." + (r + offset)).getBytes(StandardCharsets.UTF_8)).toString();
+                case "json", "jsonb":
+                    return "{}";
+                case "bytea":
+                    return "\\x00";
+                case "inet", "cidr":
+                    return "127.0.0.1";
+                case "varchar", "bpchar", "text", "citext", "name":
+                    return text(name, c, r + offset);
+                default:
+                    return null;
+            }
+        }
+
+        private static String text(String name, Column c, long n) {
+            int max = c.modifier > 4 && !c.base.equals("text") ? c.modifier - 4 : 1000;
+            String value = name.contains("mail") ? "user" + n + "@example.com"
+                    : name.contains("url") || name.contains("link") ? "https://example.com/" + n
+                    : name.contains("phone") || name.contains("mobile") || name.equals("tel") ? String.format("010%08d", n)
+                    : name + n;
+            if (value.length() <= max) {
+                return value;
+            }
+            // 짧은 컬럼에서도 서로 다르게
+            String number = Long.toString(n, 36).toUpperCase(Locale.ROOT);
+            return number.length() >= max ? number.substring(number.length() - max)
+                    : name.substring(0, Math.min(name.length(), max - number.length())) + number;
+        }
+
+        private static boolean numeric(Column c) {
+            return Set.of("int2", "int4", "int8", "numeric", "float4", "float8", "money").contains(c.base);
+        }
+
+        // 넣은 값 찾기
+
+        private static List<Map<String, String>> load(Connection c, Table t) throws SQLException {
+            List<Map<String, String>> rows = new ArrayList<>();
+            query(c, "select * from " + t.id + " order by ctid limit 100", r -> {
+                Map<String, String> row = new HashMap<>();
+                for (String name : t.columns.keySet()) {
+                    row.put(name, r.getString(name));
+                }
+                rows.add(row);
+            });
+            return rows;
+        }
+
+        /** 이름으로 테이블을 찾는다. 복수형 · tb_ 같은 앞머리를 무시한다 */
+        private Table find(String name) {
+            String want = stem(name);
+            if (want.isEmpty()) {
+                return null;
+            }
+            for (Table t : tables.values()) {
+                if (stem(t.name).equals(want)) {
+                    return t;
+                }
+            }
+            for (Table t : tables.values()) {
+                if (stem(t.name.replaceFirst("^[A-Za-z]{1,3}_", "")).equals(want)) {
+                    return t;
+                }
+            }
+            return null;
+        }
+
+        /** 요청에 넣을 값. 넣어 둔 데이터의 첫 행을 가리키게 한다 */
+        String value(String name, String owner, Class<?> type) {
+            if (type.isEnum()) {
+                return ((Enum<?>) type.getEnumConstants()[0]).name();
+            }
+            if (type == boolean.class || type == Boolean.class) {
+                return "true";
+            }
+            if (type == LocalDate.class) {
+                return now.toLocalDate().toString();
+            }
+            if (type == LocalDateTime.class) {
+                return now.toString();
+            }
+            String found = lookup(name, owner);
+            boolean number = type.isPrimitive() || Number.class.isAssignableFrom(type);
+            if (found == null || number && !found.matches("-?\\d+(\\.\\d+)?")) {
+                return type == UUID.class ? new UUID(0, 1).toString() : number || type == Object.class ? "1" : name;
+            }
+            return found;
+        }
+
+        private String lookup(String name, String owner) {
+            Table own = find(owner);
+            if (name.matches("(?i)id|no|seq|idx|uuid|key|pk")) {
+                return key(own);
+            }
+            Table named = find(name.replaceFirst("(?i)_?(id|no|seq|idx|uuid|key|pk)$", ""));
+            if (named != null && !named.rows.isEmpty()) {
+                return key(named);
+            }
+            String value = column(own, name);
+            if (value != null) {
+                return value;
+            }
+            for (Table t : tables.values()) {
+                value = column(t, name);
+                if (value != null) {
+                    return value;
+                }
+            }
+            return name.matches("(?i).*(id|no|seq|idx)$") ? key(own) : null;
+        }
+
+        private static String key(Table t) {
+            return t == null || t.rows.isEmpty() || t.keys.isEmpty() ? null : t.rows.get(0).get(t.keys.get(0));
+        }
+
+        private static String column(Table t, String name) {
+            if (t == null || t.rows.isEmpty()) {
+                return null;
+            }
+            return t.columns.keySet().stream().filter(c -> plainName(c).equals(plainName(name))).findFirst()
+                    .map(c -> t.rows.get(0).get(c)).orElse(null);
+        }
+
+        /** 로그인 이름으로 쓸 만한 값들 */
+        List<String> logins() {
+            Set<String> out = new LinkedHashSet<>();
+            for (String table : List.of("user", "member", "account", "customer", "app_user", "user_account")) {
+                Table t = find(table);
+                for (String c : List.of("email", "username", "loginId", "userId", "login", "account", "name", "id")) {
+                    String v = column(t, c);
+                    if (v != null) {
+                        out.add(v);
+                    }
+                }
+            }
+            return new ArrayList<>(out);
+        }
+    }
+
+    /**
+     * JPA 엔티티에만 적혀 있는 것을 채운다: enum 컬럼에 넣을 수 있는 값, 외래키 없이 연관으로만 이어진 컬럼, 상속 구분 컬럼.
+     * JPA 가 없는 레포에서도 컴파일되도록 리플렉션으로 읽는다.
+     */
+    private static final class Entities {
+
+        private final List<Class<?>> types = new ArrayList<>();
+
+        Entities(WebApplicationContext context) {
+            try {
+                if (context.containsBean("entityManagerFactory")) {
+                    Object managed = invoke(invoke(context.getBean("entityManagerFactory"), "getMetamodel"), "getEntities");
+                    for (Object e : managed instanceof Collection<?> c ? c : List.of()) {
+                        if (invoke(e, "getJavaType") instanceof Class<?> type) {
+                            types.add(type);
+                        }
+                    }
+                    types.sort(Comparator.comparing(Class::getName));
+                }
+            } catch (RuntimeException e) {
+                // JPA 정보 없이 테이블 구조만으로 채운다
+            }
+        }
+
+        void describe(Collection<Table> tables) {
+            Map<String, Table> byName = new HashMap<>();
+            tables.forEach(t -> byName.putIfAbsent(plainName(t.name), t));
+            for (Class<?> type : types) {
+                Table t = byName.get(plainName(tableOf(type)));
+                if (t == null) {
+                    continue;
+                }
+                for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+                    fields(c, t, byName, 0);
+                }
+                discriminator(type, t);
+            }
+        }
+
+        private void fields(Class<?> type, Table t, Map<String, Table> byName, int depth) {
+            for (Field f : type.getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers()) || has(f.getAnnotations(), "Transient")) {
+                    continue;
+                }
+                if (depth < 3 && has(f.getType().getAnnotations(), "Embeddable")) {
+                    fields(f.getType(), t, byName, depth + 1);
+                } else if (f.getType().isEnum()) {
+                    Column c = column(t, text(f.getAnnotations(), "Column", "name"), f.getName());
+                    if (c != null && c.allowed == null) {
+                        c.allowed = constants(f);
+                    }
+                } else if (has(f.getAnnotations(), "ManyToOne") || has(f.getAnnotations(), "OneToOne")) {
+                    Column c = column(t, text(f.getAnnotations(), "JoinColumn", "name"), f.getName() + "_id");
+                    Table other = byName.get(plainName(tableOf(f.getType())));
+                    if (c != null && other != null && other.keys.size() == 1
+                            && t.references.stream().noneMatch(r -> r.columns().containsKey(c.name))) {
+                        c.references = other;
+                    }
+                }
+            }
+        }
+
+        private static List<String> constants(Field f) {
+            List<String> out = new ArrayList<>();
+            Object[] values = f.getType().getEnumConstants();
+            try {
+                for (Annotation a : f.getAnnotations()) {
+                    if (a.annotationType().getSimpleName().equals("Convert") && invoke(a, "converter") instanceof Class<?> converter
+                            && !converter.isInterface()) {
+                        Object instance = converter.getDeclaredConstructor().newInstance();
+                        for (Method m : converter.getMethods()) {
+                            if (m.getName().equals("convertToDatabaseColumn") && !m.isBridge()) {
+                                m.setAccessible(true);
+                                for (Object v : values) {
+                                    out.add(String.valueOf(m.invoke(instance, v)));
+                                }
+                                return out;
+                            }
+                        }
+                    }
+                }
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                out.clear();
+            }
+            boolean names = "STRING".equals(text(f.getAnnotations(), "Enumerated", "value"));
+            for (Object v : values) {
+                out.add(names ? ((Enum<?>) v).name() : String.valueOf(((Enum<?>) v).ordinal()));
+            }
+            return out;
+        }
+
+        private static void discriminator(Class<?> type, Table t) {
+            Class<?> root = root(type);
+            if (Modifier.isAbstract(type.getModifiers()) || root == type && !has(type.getAnnotations(), "Inheritance")) {
+                return;
+            }
+            Column c = column(t, text(root.getAnnotations(), "DiscriminatorColumn", "name"), "dtype");
+            if (c != null) {
+                String value = first(text(type.getAnnotations(), "DiscriminatorValue", "value"),
+                        text(type.getAnnotations(), "Entity", "name"), type.getSimpleName());
+                if (!c.discriminator) {
+                    c.discriminator = true;
+                    c.allowed = new ArrayList<>();
+                }
+                c.allowed.add(value);
+            }
+        }
+
+        /** 한 테이블에 모으는 상속이면 맨 위 엔티티의 테이블 */
+        private static String tableOf(Class<?> type) {
+            Class<?> root = root(type);
+            String strategy = text(root.getAnnotations(), "Inheritance", "strategy");
+            Class<?> owner = strategy == null || strategy.equals("SINGLE_TABLE") ? root : type;
+            return first(text(owner.getAnnotations(), "Table", "name"), text(owner.getAnnotations(), "Entity", "name"),
+                    owner.getSimpleName());
+        }
+
+        private static Class<?> root(Class<?> type) {
+            Class<?> root = type;
+            for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+                if (has(c.getAnnotations(), "Entity")) {
+                    root = c;
+                }
+            }
+            return root;
+        }
+
+        private static Column column(Table t, String declared, String fallback) {
+            String want = plainName(first(declared, fallback));
+            return t.columns.values().stream().filter(c -> plainName(c.name).equals(want)).findFirst().orElse(null);
+        }
+
+        private static boolean has(Annotation[] annotations, String name) {
+            for (Annotation a : annotations) {
+                if (a.annotationType().getSimpleName().equals(name) && a.annotationType().getName().contains("persistence")) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static String text(Annotation[] annotations, String name, String attribute) {
+            for (Annotation a : annotations) {
+                if (has(new Annotation[] {a}, name)) {
+                    Object v = invoke(a, attribute);
+                    return v == null || v.toString().isEmpty() ? null : v.toString();
+                }
+            }
+            return null;
+        }
+    }
+
+    // ── 공통 ─────────────────────────────────────────────────────────
+
+    private interface Row {
+        void read(ResultSet r) throws SQLException;
+    }
+
+    private static void query(Connection c, String sql, Row row) throws SQLException {
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery(sql)) {
+            while (r.next()) {
+                row.read(r);
+            }
+        }
+    }
+
+    /** 인자 없는 메서드를 부른다. 구현 클래스는 public 이 아닐 수 있어 인터페이스의 것을 먼저 쓴다. 없으면 null */
+    private static Object invoke(Object target, String name) {
+        if (target == null) {
+            return null;
+        }
+        List<Class<?>> types = new ArrayList<>();
+        for (Class<?> c = target.getClass(); c != null; c = c.getSuperclass()) {
+            collect(c, types);
+            types.add(c);
+        }
+        for (Class<?> type : types) {
+            try {
+                Method m = type.getMethod(name);
+                m.setAccessible(true);
+                return m.invoke(target);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                // 다음 타입
+            }
+        }
+        return null;
+    }
+
+    private static void collect(Class<?> type, List<Class<?>> out) {
+        for (Class<?> i : type.getInterfaces()) {
+            out.add(i);
+            collect(i, out);
+        }
+    }
+
+    private static String id(String name) {
+        return '"' + name.replace("\"", "\"\"") + '"';
+    }
+
+    /** 표기만 다른 이름을 같게 (postId · post_id · POST_ID) */
+    private static String plainName(String name) {
+        StringBuilder sb = new StringBuilder();
+        name.codePoints().filter(Character::isLetterOrDigit).map(Character::toLowerCase).forEach(sb::appendCodePoint);
+        return sb.toString();
+    }
+
+    /** 복수형을 단수로 */
+    private static String stem(String name) {
+        String n = plainName(name);
+        if (n.endsWith("ies") && n.length() > 4) {
+            return n.substring(0, n.length() - 3) + "y";
+        }
+        if (n.matches(".*(ss|x|ch|sh)es")) {
+            return n.substring(0, n.length() - 2);
+        }
+        return n.endsWith("s") && !n.endsWith("ss") && n.length() > 2 ? n.substring(0, n.length() - 1) : n;
+    }
+
+    private static String cut(String s) {
+        String line = s == null ? "" : s.replaceAll("\\s+", " ");
+        return line.length() > 200 ? line.substring(0, 200) + "…" : line;
+    }
+
+    /** 러너가 빌드 로그에 붙인다 */
+    private static void write(List<String> log) throws IOException {
+        String dir = System.getenv("PRGUARD_PROBE_DIR");
+        if (dir == null || dir.isBlank()) {
+            return;
+        }
+        Path file = Path.of(dir, "query.txt");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "쿼리 관측: " + String.join("\n", log) + "\n", StandardCharsets.UTF_8,
+                StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+    }
+}

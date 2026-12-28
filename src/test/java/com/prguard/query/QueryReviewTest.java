@@ -205,6 +205,32 @@ class QueryReviewTest {
     }
 
     @Test
+    void review_generatedRequest_thatFailsOnBothSides_isNotMeasured() {
+        String probe = "a.PrGuardProbeQueryTest#queries";
+        Report report = QueryReview.review(rec().unit(probe, "GET /c", 400, false).side(),
+                rec().unit(probe, "GET /c", 400, false).side(), List.of(), Set.of());
+
+        assertThat(report.measured()).isZero();
+        assertThat(report.unmeasured()).containsEntry("자동으로 만든 요청이 성공하지 못함", 1);
+    }
+
+    @Test
+    void review_newApi_blamesOnlyCodeAddedByThePr() {
+        String probe = "a.PrGuardProbeQueryTest#queries";
+        Side base = new Side(rec().unit(probe, "GET /old", 200, false, LIST, "a.S#list", 1).trace(),
+                Set.of("a.PrGuardProbeQueryTest"), Set.of());
+        Side head = new Side(rec().unit(probe, "GET /old", 200, false, LIST, "a.S#list", 1)
+                .unit(probe, "GET /new", 200, false, USER, CALLER, 10).trace(), Set.of("a.PrGuardProbeQueryTest"), Set.of());
+
+        Report added = QueryReview.review(base, head, List.of(target("ADDED")), Set.of());
+        assertThat(added.findings()).singleElement()
+                .satisfies(f -> assertThat(f.evidence()).contains("GET /new", "자동으로 만든 요청과 데이터"));
+        Report existing = QueryReview.review(base, head, List.of(target("MODIFIED")), Set.of());
+        assertThat(existing.findings()).isEmpty();
+        assertThat(existing.unmeasured()).containsEntry("새 API 라 비교할 base 기록이 없음", 1);
+    }
+
+    @Test
     void review_noRecording_isNotRecorded() {
         assertThat(review(rec(), rec()).recorded()).isFalse();
     }

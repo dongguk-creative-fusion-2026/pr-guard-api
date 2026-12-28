@@ -48,8 +48,14 @@ public class EvidenceService {
     public EvidencePlan plan(AnalysisContext ctx, EventSink sink) {
         List<EvidencePlan.Target> changed = changedTargets(ctx);
         // HTTP 동작 diff 관측 테스트는 LLM 없이 만든다 (바뀐 컨트롤러 GET 핸들러에 기존 테스트의 요청을 보낸다)
-        List<EvidenceTest> http = httpProbes(ctx);
+        List<EvidenceTest> http = new ArrayList<>(httpProbes(ctx));
         String httpNote = http.isEmpty() ? "" : " · HTTP 관측 " + http.size() + "개";
+        // 쿼리 관측 테스트도 LLM 없이 만든다 (데이터를 채우고 조회 API 를 부른다)
+        Optional<EvidenceTest> query = queryProbe(ctx, changed);
+        if (query.isPresent()) {
+            http.add(query.get());
+            httpNote += " · 쿼리 관측";
+        }
         if (!props.on() || generator == null) {
             sink.skipped(Stage.EXEC_EVIDENCE, (!props.on() ? "증거 테스트 꺼짐" : "OPENAI_API_KEY 미설정") + httpNote);
             return new EvidencePlan(http, changed);
@@ -103,6 +109,22 @@ public class EvidenceService {
         } catch (RuntimeException e) {
             log.warn("HTTP 관측 테스트를 만들지 못함: {}", e.toString());
             return List.of();
+        }
+    }
+
+    /** 데이터를 자동으로 채우고 조회 API 의 쿼리를 재는 테스트. PostgreSQL 을 쓰는 Spring MVC 앱이 아니면 비어 있다 */
+    static Optional<EvidenceTest> queryProbe(AnalysisContext ctx, List<EvidencePlan.Target> changed) {
+        Checkout checkout = ctx.checkout().orElse(null);
+        if (checkout == null || !ctx.indexed()) {
+            return Optional.empty();
+        }
+        try {
+            boolean boot = testLibraries(checkout.headDir()).contains("spring-boot-test");
+            return QueryProbePlanner.plan(ctx.files().stream().map(f -> f.filename()).toList(), changed, ctx.headIndex(),
+                    checkout.headDir(), boot);
+        } catch (RuntimeException e) {
+            log.warn("쿼리 관측 테스트를 만들지 못함: {}", e.toString());
+            return Optional.empty();
         }
     }
 

@@ -292,7 +292,7 @@ temp_db_wanted() {
     return 1
   fi
   # 앱이 여럿이면 서로 다른 스키마가 한 DB 에서 부딪힌다
-  apps=$(grep -rlE --include='*.java' --include='*.kt' '^[[:space:]]*@SpringBootApplication' . 2>/dev/null | grep -c '/src/main/')
+  apps=$(grep -rlE --include='*.java' --include='*.kt' '^[[:space:]]*@([a-z.]+\.)?SpringBootApplication' . 2>/dev/null | grep -c '/src/main/')
   if [ "$apps" -ne 1 ]; then
     echo "임시 PostgreSQL 안 씀: Spring Boot 앱이 $apps개" >>"$LOG"
     return 1
@@ -317,6 +317,8 @@ if [ -x "$PG_BIN/initdb" ] && temp_db_wanted; then
   if reset_db; then
     export SPRING_DATASOURCE_URL="jdbc:postgresql://127.0.0.1:$PG_PORT/postgres"
     export SPRING_DATASOURCE_USERNAME=prguard SPRING_DATASOURCE_PASSWORD=prguard
+    # 데이터를 채우는 관측 테스트는 이 값이 있을 때만 돈다 (진짜일 수 있는 DB 에는 넣지 않는다)
+    export PRGUARD_TEMP_DB=on
     echo "임시 PostgreSQL 연결" >>"$LOG"
   else
     TEMP_DB=off
@@ -551,6 +553,9 @@ if [ "${#EXTRA[@]}" -gt 0 ] && ! has_reports; then
   run_build
   code=$?
 fi
+
+# 쿼리 관측 테스트가 무엇을 채우고 불렀는지
+[ -s "$PRGUARD_PROBE_DIR/query.txt" ] && cat "$PRGUARD_PROBE_DIR/query.txt" >>"$LOG"
 
 # 테스트가 돌았을 때만 (빌드 실패면 다시 돌리거나 변이를 심을 수 없다)
 if has_reports; then
