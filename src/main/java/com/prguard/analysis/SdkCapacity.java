@@ -13,9 +13,15 @@ final class SdkCapacity {
     private static String word(List<Token> args,int index) {
         return index < 0 || index >= args.size() ? "" : args.get(index).value();
     }
+    private static String unquote(String token) {
+        if (token.length() < 2) return token;
+        char first = token.charAt(0);
+        return (first == '\'' || first == '"') && token.charAt(token.length()-1) == first
+                ? token.substring(1,token.length()-1) : token;
+    }
     private static String field(List<Token> args,String name,String fallback) {
         for (int i=0;i<args.size();i++) {
-            String key=word(args,i).replaceAll("^[\"']|[\"']$","");
+            String key=unquote(word(args,i));
             if (!key.equalsIgnoreCase(name) || !Set.of("=",":","(").contains(word(args,i+1))) continue;
             String raw=word(args,i+2);
             if (name.equals("InstanceType") && raw.equals("InstanceType") && word(args,i+3).equals(".")
@@ -39,7 +45,7 @@ final class SdkCapacity {
         }
         var args=tokens.subList(open+1,end);
         var words=new HashSet<String>();
-        for(var token:args) words.add(token.value().replaceAll("^[\"']|[\"']$","").toLowerCase(Locale.ROOT));
+        for(var token:args) words.add(unquote(token.value()).toLowerCase(Locale.ROOT));
         String unresolved=op+" · 설정 확인 필요";
         boolean inline = path.endsWith(".py") ? word(args,1).equals("=")
                 : path.endsWith(".java") ? words.contains("builder") || words.contains("->") || words.contains(">")

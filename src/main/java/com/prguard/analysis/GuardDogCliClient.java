@@ -3,6 +3,7 @@ package com.prguard.analysis;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.prguard.workspace.PrivateWorkDirectory;
 import static com.prguard.analysis.GuardDogReport.Reason.*;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -45,11 +46,11 @@ public class GuardDogCliClient implements GuardDogClient {
                 .contains(key.toUpperCase(java.util.Locale.ROOT)));
         Process process = null;
         Path directory = null;
-        var readers = Executors.newVirtualThreadPerTaskExecutor();
+        var readers = Executors.newFixedThreadPool(2);
         try {
             // GuardDog treats an existing target path as local code. An empty working directory
             // prevents a registry name such as "src" from accidentally selecting API source.
-            directory = Files.createTempDirectory("prguard-guarddog-");
+            directory = PrivateWorkDirectory.create("prguard-guarddog-");
             builder.directory(directory.toFile());
             process = start(builder);
             long deadline = System.nanoTime() + timeout.toNanos();

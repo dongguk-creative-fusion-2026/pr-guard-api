@@ -23,5 +23,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: cli/costengine/go.mod
+          cache-dependency-path: cli/costengine/go.sum
       - name: Test CLI and agent setup
         run: python -B -m unittest discover -s cli/tests -p 'test_*.py' -v

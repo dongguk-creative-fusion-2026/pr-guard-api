@@ -3,6 +3,7 @@ package com.prguard.agent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.prguard.analysis.AwsSourceCost.Row;
+import com.prguard.workspace.PrivateWorkDirectory;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
@@ -25,7 +26,7 @@ public class RegionalPrices {
 
     public RegionalPrices(@Value("${prguard.cost.region:us-east-1}") String region,
                           @Value("${prguard.cost.refresh-script:cli/refresh_pr_prices.py}") String refreshScript) {
-        if (!region.matches("[a-z]{2}(-[a-z0-9]+)+-[0-9]+")) throw new IllegalArgumentException("Invalid AWS region");
+        if (!region.matches("[a-z]{2}(?:-[a-z0-9]++){1,6}-[0-9]++")) throw new IllegalArgumentException("Invalid AWS region");
         this.region = region;
         this.refreshScript = refreshScript;
         try (var input = getClass().getResourceAsStream("/pr-prices-" + region + ".json")) {
@@ -42,7 +43,7 @@ public class RegionalPrices {
         Path dir = null;
         Process process = null;
         try {
-            dir = Files.createTempDirectory("prguard-price-list");
+            dir = PrivateWorkDirectory.create("prguard-price-list");
             Path sdk = dir.resolve("operations.json"), out = dir.resolve("prices.json");
             try (var stream = getClass().getResourceAsStream("/aws-operations.json")) { Files.copy(stream,sdk); }
             String python = System.getProperty("os.name").startsWith("Windows") ? "python" : "python3";
