@@ -9,7 +9,8 @@ import java.util.*;
 
 public record AwsCostReview(long monthlyRuns, String region, List<Item> items, List<String> notes) {
     private static final ObjectMapper JSON = new ObjectMapper();
-    public record Item(Row change, BigDecimal monthlyDeltaUsd, RegionalPrices.Quote pricing) {}
+    public record Recurring(BigDecimal unitRate,int periodsPerMonth,BigDecimal before,BigDecimal after) {}
+    public record Item(Row change, BigDecimal monthlyDeltaUsd, RegionalPrices.Quote pricing, Recurring recurring) {}
     static AwsCostReview build(String evidence,SqsCost.Comparison measured,long monthlyRuns) {
         return build(evidence,measured,monthlyRuns,new RegionalPrices("us-east-1",""));
     }
@@ -46,6 +47,10 @@ public record AwsCostReview(long monthlyRuns, String region, List<Item> items, L
         long volume = projectVolume == null ? monthlyRuns : projectVolume;
         List<Item> items = new ArrayList<>();
         for (var r : rows.values()) {
+            if ("리소스".equals(r.unit())) {
+                items.add(prices.recurring(r));
+                continue;
+            }
             var quote = prices.quote(r,volume);
             BigDecimal rate = quote.usdPerMillion();
             boolean custom = rate == null && r.usdPerMillion()!=null && r.priceUrl()==null;
@@ -54,7 +59,12 @@ public record AwsCostReview(long monthlyRuns, String region, List<Item> items, L
                     rate==null ? null : rate.doubleValue(),custom || rate==null ? null : quote.url(),r.unit());
             var amount = rate==null ? null : rate.multiply(BigDecimal.valueOf(r.after()-r.before()))
                     .multiply(BigDecimal.valueOf(volume)).movePointLeft(6);
-            items.add(new Item(change,amount,quote));
+            if (volume <= 0) {
+                amount = null;
+                if (rate != null) quote = new RegionalPrices.Quote(quote.usdPerMillion(),quote.url(),quote.published(),quote.rateCode(),
+                        "월 사용량 미입력",quote.maxUnits());
+            }
+            items.add(new Item(change,amount,quote,null));
         }
         return new AwsCostReview(volume,prices.region(),items,notes);
     }

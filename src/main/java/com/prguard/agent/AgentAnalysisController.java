@@ -42,7 +42,7 @@ public class AgentAnalysisController {
     private final InvariantExecutionService execution;
     private final InvariantSuggestionController suggestions;
 
-    @org.springframework.beans.factory.annotation.Value("${prguard.cost.monthly-runs:1000000}")
+    @org.springframework.beans.factory.annotation.Value("${prguard.cost.monthly-runs:0}")
     private long monthlyRuns;
     private final RegionalPrices prices;
     private final AgentAccess access;
@@ -225,7 +225,8 @@ public class AgentAnalysisController {
                 done ? findings.findByReview(review.id()) : List.of(),
                 evidence,
                 web == null || web.isBlank() ? null : web.replaceAll("/$", "") + "/agent/reports/" + review.id(),
-                measured, done ? AwsCostReview.build(evidence, measured, monthlyRuns, prices) : null);
+                measured, done ? AwsCostReview.build(evidence, measured, monthlyRuns, prices) : null,
+                projects.findById(review.projectId()).map(project -> project.ref().fullName()).orElse(null));
     }
 
     private static ApiException invalidUrl() {
@@ -236,7 +237,7 @@ public class AgentAnalysisController {
     public record Lookup(String currentHeadSha, Result review, String title) {}
     public record Result(long analysisId, int prNumber, String headSha, ReviewStatus status, Verdict verdict, String summary,
             List<FindingRepository.StoredFinding> findings, @JsonRawValue String changeEvidence, String reportUrl,
-            SqsCost.Comparison sqsCost, AwsCostReview costReview) {
+            SqsCost.Comparison sqsCost, AwsCostReview costReview, String repository) {
         @com.fasterxml.jackson.annotation.JsonProperty("awsCost")
         public SqsCost.AwsComparison awsCost() {
             return SqsCost.awsComparison(sqsCost);

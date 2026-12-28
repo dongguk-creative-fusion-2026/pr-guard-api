@@ -65,7 +65,33 @@ public class RegionalPrices {
         }
     }
     String region() { return region; }
-    public record Quote(BigDecimal usdPerMillion, String url, String published, String rateCode, String needed) {}
+    public record Quote(BigDecimal usdPerMillion, String url, String published, String rateCode, String needed, BigDecimal maxUnits) {
+        Quote(BigDecimal rate,String url,String published,String code,String needed) {
+            this(rate,url,published,code,needed,null);
+        }
+    }
+    AwsCostReview.Item recurring(Row row) {
+        var offer = catalog.path(row.service());
+        var meter = offer.path("recurring").path(row.operation());
+        var rate = meter.has("rate") ? new BigDecimal(meter.get("rate").asText()) : null;
+        String needed = "리전별 리소스 유지 단가가 필요합니다.";
+        if (row.operation().endsWith("설정 확인 필요")) {
+            needed = switch (row.operation().split(" · ")[0]) {
+                case "RunInstances" -> "인스턴스 유형·확정 대수·구매 방식 확인 필요";
+                case "CreateDBInstance" -> "DB 클래스·엔진·Multi-AZ 설정 확인 필요";
+                default -> "NAT 배치 모드와 가용 영역 수 확인 필요";
+            };
+        }
+        var quote = new Quote(null,offer.path("url").asText(null),offer.path("date").asText(null),
+                meter.path("rateCode").asText(null),rate == null ? needed : null);
+        if (rate == null) return new AwsCostReview.Item(row,null,quote,null);
+        var hours = meter.path("unit").asText().equals("Hrs") ? 730 : 1;
+        var perMonth = rate.multiply(BigDecimal.valueOf(hours));
+        var before = perMonth.multiply(BigDecimal.valueOf(row.before()));
+        var after = perMonth.multiply(BigDecimal.valueOf(row.after()));
+        return new AwsCostReview.Item(row,after.subtract(before),quote,
+                new AwsCostReview.Recurring(rate,hours,before,after));
+    }
 
     Quote quote(Row row, long volume) {
         var offer = catalog.path(row.service());
@@ -86,7 +112,8 @@ public class RegionalPrices {
                     case "sqs" -> "큐 유형과 메시지별 본문·속성 바이트가 필요합니다.";
                     default -> "토픽 유형과 메시지별 페이로드 바이트가 필요합니다.";
                 };
-            else return new Quote(new BigDecimal(meter.get("price").asText()).movePointRight(6),url,date,code,null);
+            else return new Quote(new BigDecimal(meter.get("price").asText()).movePointRight(6),url,date,code,null,
+                    end.equals("Inf") ? null : new BigDecimal(end));
         }
         if (needed==null || !meter.has("price")) {
             String hint = switch(row.service()) {
