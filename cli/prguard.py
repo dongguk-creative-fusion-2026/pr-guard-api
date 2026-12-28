@@ -13,6 +13,7 @@ import webbrowser
 
 import sqs_cost
 from chat_summary import chat_summary
+from security_summary import security_summary
 
 
 class Failure(Exception):
@@ -48,7 +49,7 @@ class Client:
         try:
             return getattr(self.store, operation)(*args)
         except OSError as exc:
-            raise Failure("CREDENTIAL_STORE_UNAVAILABLE", "Windows 자격 증명 저장소에 접근할 수 없습니다.") from exc
+            raise Failure("CREDENTIAL_STORE_UNAVAILABLE", "운영체제 자격 증명 저장소에 접근할 수 없습니다.") from exc
 
     def request(self, method, path, data=None, authenticated=False):
         headers = {"Content-Type": "application/json"}
@@ -316,11 +317,20 @@ def main():
     if args.command in {"review", "analyze", "result"}:
         review = data.get("review") if args.command == "review" else data
         if review and review.get("status") == "DONE":
+            review["securitySummary"] = security_summary(review)
             review["costSummaryMarkdown"] = cost_table(review)
             review["chatSummaryMarkdown"] = chat_summary(review, data.get("title"), data.get("currentHeadSha"))
             if args.chat and not args.json:
                 print(review["chatSummaryMarkdown"])
                 return 0
+        elif args.chat and not args.json:
+            if not review:
+                print("저장된 리뷰가 없습니다.")
+            else:
+                state = {"PENDING": "분석 대기", "RUNNING": "분석 중", "FAILED": "분석 실패",
+                         "SUPERSEDED": "새 커밋으로 대체됨"}.get(review.get("status"), "상태 미확인")
+                print(f"{state} · 분석 번호 {review.get('analysisId', '미확인')}")
+            return 0
     print(json.dumps(data))
     return 0
 

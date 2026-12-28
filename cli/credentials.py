@@ -22,8 +22,15 @@ if os.name == "nt":
     advapi.CredDeleteW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD]
     advapi.CredFree.argtypes = [ctypes.c_void_p]
     advapi.CredFree.restype = None
-else:
-    import keyring
+
+
+def _keyring():
+    # Public sandbox requests need no native credential store.
+    try:
+        import keyring
+    except ImportError as exc:
+        raise OSError("keyring is unavailable") from exc
+    return keyring
 
 
 class Credentials:
@@ -32,7 +39,7 @@ class Credentials:
 
     def get(self, name):
         if os.name != "nt":
-            return keyring.get_password(self.service, name)
+            return _keyring().get_password(self.service, name)
         ptr = credential_ptr()
         if not advapi.CredReadW(self.service + "/" + name, 1, 0, ctypes.byref(ptr)):
             if ctypes.get_last_error() == 1168:
@@ -45,7 +52,7 @@ class Credentials:
 
     def set(self, name, value):
         if os.name != "nt":
-            keyring.set_password(self.service, name, value)
+            _keyring().set_password(self.service, name, value)
             return
         raw = value.encode()
         buffer = ctypes.create_string_buffer(raw)
@@ -57,7 +64,7 @@ class Credentials:
     def delete(self, name):
         if os.name != "nt":
             if self.get(name) is not None:
-                keyring.delete_password(self.service, name)
+                _keyring().delete_password(self.service, name)
             return
         if not advapi.CredDeleteW(self.service + "/" + name, 1, 0) and ctypes.get_last_error() != 1168:
             raise ctypes.WinError(ctypes.get_last_error())

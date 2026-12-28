@@ -151,6 +151,10 @@ public class ReviewRepository {
     public Optional<String> changeEvidence(long reviewId) {
         return jdbc.sql("""
                         SELECT jsonb_build_object(
+                            'guarddog', context->'guarddog',
+                            'securityStages', (SELECT jsonb_object_agg(stage, status ORDER BY id)
+                                FROM review_events WHERE review_id = reviews.id
+                                AND stage IN ('CHECK_C', 'LLM', 'EXEC_SONAR')),
                             'awsSourceCost', context->'awsSourceCost',
                             'files', context->'files',
                             'baseSha', context->'baseSha',

@@ -63,6 +63,8 @@ class ChatSummaryTest(unittest.TestCase):
                         if cmd == "review":
                             data = data["review"]
                         chat = run("--chat")
+                        self.assertEqual(data["securitySummary"]["total"], 1)
+                        self.assertEqual(data["securitySummary"]["securityUrl"], report["reportUrl"] + "#security")
                         self.assertEqual(chat, data["chatSummaryMarkdown"])
                         self.assertIn("| 보안 | 이메일 원문이 로그에 기록됨 |", chat)
                         self.assertIn("| DB | 주문 20건에 배송 쿼리 20회 추가 |", chat)

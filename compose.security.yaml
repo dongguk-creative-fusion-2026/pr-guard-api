@@ -1,0 +1,55 @@
+name: prguard-security
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: prguard
+      POSTGRES_DB: prguard
+      POSTGRES_PASSWORD: ${PRGUARD_DB_PASSWORD:?Run scripts/security_local.py up}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "prguard"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports: ["127.0.0.1:18081:8080"]
+    environment:
+      PGHOST: db
+      PGPASSWORD: ${PRGUARD_DB_PASSWORD}
+      API_TOKEN: ${PRGUARD_LOCAL_TOKEN:?Run scripts/security_local.py up}
+      WEB_URL: http://127.0.0.1:3000
+      SPRING_APPLICATION_JSON: '{"prguard":{"agent":{"public-sandbox":true}}}'
+      GITHUB_COMMENT_ENABLED: "false"
+      EXEC_RUNNER: none
+      GRAPH_RUNNER: local
+      INVARIANT_EXEC_ENABLED: "false"
+      GUARDDOG_ENABLED: "true"
+      SEMGREP_ENABLED: "true"
+      PR_CONFLICT_ENABLED: "false"
+      POLL_INTERVAL: PT12H
+  web:
+    image: node:24-bookworm-slim
+    working_dir: /app
+    command: ["sh", "-ec", "cp /web/package*.json /web/next.config.ts /web/tsconfig.json . && npm ci && npm run dev -- --hostname 0.0.0.0"]
+    depends_on: [api]
+    volumes:
+      - ../pr-guard-web/package.json:/web/package.json:ro
+      - ../pr-guard-web/package-lock.json:/web/package-lock.json:ro
+      - ../pr-guard-web/next.config.ts:/web/next.config.ts:ro
+      - ../pr-guard-web/tsconfig.json:/web/tsconfig.json:ro
+      - ../pr-guard-web/src:/app/src:ro
+      - npmcache:/root/.npm
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      API_BASE_URL: http://api:8080
+      API_TOKEN: ${PRGUARD_LOCAL_TOKEN}
+      NEXT_TELEMETRY_DISABLED: "1"
+volumes:
+  pgdata:
+  npmcache:
