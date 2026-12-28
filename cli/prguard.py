@@ -12,6 +12,7 @@ from urllib.request import build_opener, HTTPRedirectHandler, Request
 import webbrowser
 
 import sqs_cost
+from chat_summary import chat_summary
 
 
 class Failure(Exception):
@@ -253,7 +254,7 @@ def main():
         command.add_argument("--repo", help="PR 번호 사용 시 소유자/저장소 지정")
 
     for command in (review, analyze, result):
-        command.add_argument("--chat", action="store_true", help="완료된 리뷰를 비용 표와 보고서 링크로 출력합니다.")
+        command.add_argument("--chat", action="store_true", help="완료된 리뷰의 보안·DB 지적과 AWS 비용을 표로 출력합니다.")
     args = parser.parse_args()
     try:
         if args.command == "cost":
@@ -312,16 +313,14 @@ def main():
     except (OSError, ValueError, KeyError, TypeError):
         print(json.dumps({"code": "CLI_ERROR", "message": "서버 응답 또는 로컬 설정을 확인하세요."}))
         return 4
-    if args.command in {"result", "analyze"} and data.get("status") == "DONE":
-        data["costSummaryMarkdown"] = cost_table(data)
-        if args.chat and not args.json:
-            print(data["costSummaryMarkdown"])
-            return 0
-    if args.command == "review" and (review := data.get("review")) and review.get("status") == "DONE":
-        review["costSummaryMarkdown"] = cost_table(review)
-        if args.chat and not args.json:
-            print(review["costSummaryMarkdown"])
-            return 0
+    if args.command in {"review", "analyze", "result"}:
+        review = data.get("review") if args.command == "review" else data
+        if review and review.get("status") == "DONE":
+            review["costSummaryMarkdown"] = cost_table(review)
+            review["chatSummaryMarkdown"] = chat_summary(review, data.get("title"), data.get("currentHeadSha"))
+            if args.chat and not args.json:
+                print(review["chatSummaryMarkdown"])
+                return 0
     print(json.dumps(data))
     return 0
 

@@ -198,6 +198,11 @@ def verify(args, tmp, stack):
         assert "AWSCloudMap" in items["servicediscovery"]["pricing"]["url"]
         assert items["kinesis"]["monthlyDeltaUsd"] is None
         assert "레코드별 크기" in items["kinesis"]["pricing"]["needed"]
+        chat = report["chatSummaryMarkdown"]
+        assert chat.startswith("**PR #7")
+        assert any("AWS · Cloud Map" in line and "+$1.00" in line for line in chat.splitlines())
+        assert any("AWS · Kinesis" in line and "레코드별 크기" in line for line in chat.splitlines())
+        assert chat.splitlines()[-1] == "[상세 보고서](" + report["reportUrl"] + ")"
         if args.output:
             args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf8")
         return

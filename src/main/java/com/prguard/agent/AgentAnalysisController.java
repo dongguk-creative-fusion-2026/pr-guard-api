@@ -221,7 +221,7 @@ public class AgentAnalysisController {
         boolean done = review.status() == ReviewStatus.DONE;
         String evidence = done ? reviews.changeEvidence(review.id()).orElse(null) : null;
         var measured = done ? costs.forReview(review.id(), review.headSha()) : null;
-        return new Result(review.id(), review.headSha(), review.status(), review.verdict(), review.summary(),
+        return new Result(review.id(), review.prNumber(), review.headSha(), review.status(), review.verdict(), review.summary(),
                 done ? findings.findByReview(review.id()) : List.of(),
                 evidence,
                 web == null || web.isBlank() ? null : web.replaceAll("/$", "") + "/agent/reports/" + review.id(),
@@ -234,7 +234,7 @@ public class AgentAnalysisController {
 
     public record Request(String prUrl) {}
     public record Lookup(String currentHeadSha, Result review, String title) {}
-    public record Result(long analysisId, String headSha, ReviewStatus status, Verdict verdict, String summary,
+    public record Result(long analysisId, int prNumber, String headSha, ReviewStatus status, Verdict verdict, String summary,
             List<FindingRepository.StoredFinding> findings, @JsonRawValue String changeEvidence, String reportUrl,
             SqsCost.Comparison sqsCost, AwsCostReview costReview) {
         @com.fasterxml.jackson.annotation.JsonProperty("awsCost")
