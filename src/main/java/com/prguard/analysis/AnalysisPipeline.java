@@ -261,7 +261,7 @@ public class AnalysisPipeline {
             case INTENT -> Stage.CHECK_A;
             case SECURITY -> Stage.CHECK_C;
             case RISK -> Stage.CHECK_D;
-            case IMPACT, GENERAL -> Stage.CHECK_B;
+            case IMPACT, DATABASE, GENERAL -> Stage.CHECK_B;
         };
     }
 
@@ -836,7 +836,8 @@ public class AnalysisPipeline {
                         .toList(),
                 methods, history, ctx.history().commits().size(),
                 ctx.blame().stream().limit(50).toList(),
-                List.copyOf(ctx.notes()), elapsedMs, ctx.graphImpact(), ctx.guarddog());
+                List.copyOf(ctx.notes()), elapsedMs, ctx.graphImpact(), ctx.guarddog(),
+                AwsSourceCost.compare(ctx.checkout().orElse(null), ctx.files()));
     }
 
     private static List<ContextSummary.CallerView> callers(List<CallSite> calls) {

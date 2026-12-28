@@ -255,9 +255,14 @@ public class TestRunController {
                        @RequestParam(value = "mutations", required = false) List<MultipartFile> mutations,
                        @RequestParam(value = "rerun", required = false) List<MultipartFile> rerun,
                        @RequestParam(value = "sonarTask", required = false) String sonarTask,
-                       @RequestParam(value = "sonarError", required = false) String sonarError)
+                       @RequestParam(value = "sonarError", required = false) String sonarError,
+                       @RequestParam(value = "sqsCost", required = false) MultipartFile sqsCost)
             throws IOException {
         TestRun run = authorize(id, token);
+        if (sqsCost != null && sqsCost.getSize() <= 2048) {
+            var sample = SqsCost.parse(tree(new String(sqsCost.getBytes(), StandardCharsets.UTF_8)));
+            if (sample != null) runs.saveSqsCost(id, json(sample));
+        }
         if ("HEAD".equals(run.side()) && (sonarTask != null || sonarError != null)) {
             sonar.reported(run.sha(), limit(sonarTask, 100), limit(sonarError, 300));
         }

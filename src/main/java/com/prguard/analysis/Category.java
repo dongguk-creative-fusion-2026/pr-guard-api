@@ -11,6 +11,7 @@ public enum Category {
     /** D. 변경 위험도 */
     RISK("D", "위험도"),
     /** 기반 검사(컴파일 등)나 LLM 일반 리뷰 */
+    DATABASE("DB", "DB 최적화"),
     GENERAL("-", "일반");
 
     private final String code;

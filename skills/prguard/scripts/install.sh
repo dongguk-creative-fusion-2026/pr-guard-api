@@ -27,6 +27,7 @@ dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 exec "$dir/venv/bin/python" "$dir/prguard.py" "$@"
 SH
     chmod 700 "$tmp/cli/prguard"
+    chmod 700 "$tmp"/cli/cost-engine-*
     python3 -c 'import os,sys; src,dst=sys.argv[1:]; os.rename(src,dst) if not os.path.isdir(dst) else None' "$tmp/cli" "$dir"
 fi
 printf '%s\n' "$dir/prguard"

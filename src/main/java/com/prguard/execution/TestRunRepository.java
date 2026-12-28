@@ -40,6 +40,20 @@ public class TestRunRepository {
         return jdbc.sql(SELECT + " WHERE id = :id").param("id", id).query(TestRun.class).optional();
     }
 
+    public void saveSqsCost(long id, String json) {
+        jdbc.sql("UPDATE test_runs SET sqs_cost = CAST(:sample AS jsonb) WHERE id = :id AND status = 'STARTED'")
+                .param("sample", json).param("id", id).update();
+    }
+
+    public record CostRow(String side, String sha, String sample) {}
+
+    public List<CostRow> costSamples(long reviewId) {
+        return jdbc.sql("""
+                        SELECT DISTINCT ON (side) side, sha, sqs_cost::text AS sample
+                        FROM test_runs WHERE review_id = :id ORDER BY side, id DESC
+                        """).param("id", reviewId).query(CostRow.class).list();
+    }
+
     public List<TestRun> findByReview(long reviewId) {
         return jdbc.sql(SELECT + " WHERE review_id = :reviewId ORDER BY id").param("reviewId", reviewId)
                 .query(TestRun.class).list();

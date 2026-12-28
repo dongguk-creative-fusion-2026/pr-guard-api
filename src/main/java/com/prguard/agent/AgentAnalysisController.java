@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import com.prguard.analysis.FindingRepository;
 import com.prguard.analysis.Verdict;
 import com.prguard.common.ApiException;
+import com.prguard.execution.SqsCost;
+import com.prguard.execution.SqsCostService;
 import com.prguard.github.GitHubClient;
 import com.prguard.github.GitHubException;
 import com.prguard.github.GitHubPull;
@@ -39,6 +41,10 @@ public class AgentAnalysisController {
     private final PullRequestRepository pulls;
     private final InvariantExecutionService execution;
     private final InvariantSuggestionController suggestions;
+
+    @org.springframework.beans.factory.annotation.Value("${prguard.cost.monthly-runs:1000000}")
+    private long monthlyRuns;
+    private final RegionalPrices prices;
     private final AgentAccess access;
     private final ProjectRepository projects;
     private final GitHubClient github;
@@ -47,14 +53,17 @@ public class AgentAnalysisController {
     private final ReviewRepository reviews;
     private final FindingRepository findings;
     private final WebLinks links;
+    private final SqsCostService costs;
 
     @Autowired
     public AgentAnalysisController(AgentAccess access, ProjectRepository projects, GitHubClient github,
             PullTracker tracker, ReviewWorker worker, ReviewRepository reviews, FindingRepository findings, WebLinks links,
-            PullRequestRepository pulls, InvariantExecutionService execution, InvariantSuggestionController suggestions) {
+            PullRequestRepository pulls, InvariantExecutionService execution, InvariantSuggestionController suggestions,
+            SqsCostService costs, RegionalPrices prices) {
         this.pulls = pulls;
         this.execution = execution;
         this.suggestions = suggestions;
+        this.prices = prices;
         this.access = access;
         this.projects = projects;
         this.github = github;
@@ -63,6 +72,7 @@ public class AgentAnalysisController {
         this.reviews = reviews;
         this.findings = findings;
         this.links = links;
+        this.costs = costs;
     }
 
     @PostMapping
@@ -209,10 +219,13 @@ public class AgentAnalysisController {
     private Result result(Review review) {
         String web = links.webUrl();
         boolean done = review.status() == ReviewStatus.DONE;
-        return new Result(review.id(), review.headSha(), review.status(), review.verdict(), review.summary(),
+        String evidence = done ? reviews.changeEvidence(review.id()).orElse(null) : null;
+        var measured = done ? costs.forReview(review.id(), review.headSha()) : null;
+        return new Result(review.id(), review.prNumber(), review.headSha(), review.status(), review.verdict(), review.summary(),
                 done ? findings.findByReview(review.id()) : List.of(),
-                done ? reviews.changeEvidence(review.id()).orElse(null) : null,
-                web == null || web.isBlank() ? null : web.replaceAll("/$", "") + "/agent/reports/" + review.id());
+                evidence,
+                web == null || web.isBlank() ? null : web.replaceAll("/$", "") + "/agent/reports/" + review.id(),
+                measured, done ? AwsCostReview.build(evidence, measured, monthlyRuns, prices) : null);
     }
 
     private static ApiException invalidUrl() {
@@ -221,6 +234,12 @@ public class AgentAnalysisController {
 
     public record Request(String prUrl) {}
     public record Lookup(String currentHeadSha, Result review, String title) {}
-    public record Result(long analysisId, String headSha, ReviewStatus status, Verdict verdict, String summary,
-            List<FindingRepository.StoredFinding> findings, @JsonRawValue String changeEvidence, String reportUrl) {}
+    public record Result(long analysisId, int prNumber, String headSha, ReviewStatus status, Verdict verdict, String summary,
+            List<FindingRepository.StoredFinding> findings, @JsonRawValue String changeEvidence, String reportUrl,
+            SqsCost.Comparison sqsCost, AwsCostReview costReview) {
+        @com.fasterxml.jackson.annotation.JsonProperty("awsCost")
+        public SqsCost.AwsComparison awsCost() {
+            return SqsCost.awsComparison(sqsCost);
+        }
+    }
 }

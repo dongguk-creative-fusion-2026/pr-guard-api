@@ -27,6 +27,7 @@ ENV SEMGREP_BIN=/opt/semgrep/bin/semgrep
 ENV SEMGREP_SEND_METRICS=off SEMGREP_ENABLE_VERSION_CHECK=0
 WORKDIR /app
 COPY --from=build /workspace/build/libs/app.jar app.jar
+COPY cli/refresh_pr_prices.py /app/cli/refresh_pr_prices.py
 USER app
 EXPOSE 8080
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-jar", "app.jar"]

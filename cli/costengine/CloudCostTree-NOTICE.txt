@@ -1,0 +1,21 @@
+CloudCostTree
+Copyright 2026 The CloudCostTree Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+It includes third-party code, each under its own license:
+
+- third_party/iamatic-upstream/: iamatic, Copyright (c) 2026 Skyline Labs,
+  MIT License (see third_party/iamatic-upstream/LICENSE). Its IAM action
+  mappings are the starting point of the IAM policy generator.
+- examples/terraform/learn-terraform-outputs/: a HashiCorp tutorial
+  configuration, Copyright (c) 2020 HashiCorp, Inc., Mozilla Public License
+  2.0 (see examples/terraform/learn-terraform-outputs/LICENSE).
+
+CloudCostTree binaries also contain the Go modules listed, with their
+licenses, in THIRD_PARTY_NOTICES.
+
+"CloudCostTree" and "CloudCostTree Roots" are names of the CloudCostTree
+project. The official binaries include the CloudCostTree Roots features,
+which are not part of this repository and are not covered by the Apache
+License; see https://cloudcosttree.com/terms.html.
