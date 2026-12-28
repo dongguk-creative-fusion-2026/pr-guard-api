@@ -29,7 +29,9 @@ def write_msi(output, payload, skill):
     codex = m.Directory(db, cab, root, "", "CODEXROOT", ".")
     skills = m.Directory(db, cab, codex, "", "SkillsDir", "skills")
     dest = m.Directory(db, cab, skills, "", "SkillDir", "prguard")
-    for directory, paths in [(cli, sorted(payload.iterdir())), (dest, [skill])]:
+    scripts = m.Directory(db, cab, dest, "", "SkillScriptsDir", "scripts")
+    for directory, paths in [(cli, sorted(payload.iterdir())), (dest, [skill]),
+                             (scripts, [skill.parent / "scripts" / "agent.ps1"])]:
         for file in paths:
             ident = m.make_id(directory.logical + "_" + file.name)
             directory.start_component(ident, feature, flags=0, keyfile=file.name, uuid=guid(ident))

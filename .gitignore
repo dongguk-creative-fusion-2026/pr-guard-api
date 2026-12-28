@@ -10,3 +10,4 @@ bin/
 !.env.example
 node_modules/
 __pycache__/
+.prguard-cli/

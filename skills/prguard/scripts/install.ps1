@@ -3,7 +3,13 @@ param([string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'PRGuard/bin'))
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $manifest = Get-Content -Raw -LiteralPath (Join-Path $root 'manifest.json') | ConvertFrom-Json
-$arch = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant().Replace('x64','amd64')
+$machineArch = $env:PROCESSOR_ARCHITEW6432
+if ([string]::IsNullOrEmpty($machineArch)) { $machineArch = $env:PROCESSOR_ARCHITECTURE }
+$arch = switch ($machineArch) {
+    'AMD64' { 'amd64' }
+    'ARM64' { 'arm64' }
+    default { throw "Unsupported Windows architecture: $machineArch" }
+}
 if ($manifest.target -ne "windows/$arch") { throw "This bundle targets $($manifest.target)" }
 if ($manifest.sha256 -notmatch '^[a-f0-9]{64}$') { throw 'Invalid manifest' }
 $parent = [IO.Path]::GetFullPath($InstallRoot)
