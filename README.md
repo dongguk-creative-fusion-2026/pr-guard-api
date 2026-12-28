@@ -1,11 +1,78 @@
-# pr-guard-api
+# PR Guard
 
-PR Guard 백엔드. AI 네이티브 개발 환경에서 **속도는 그대로 두고 코드 품질을 지키는 PR 검증 계층**이다.
+Codex에 GitHub PR 링크를 보내면 **보안·DB 지적 사항과 AWS 예상 비용 변화**를 한 대화에서 확인할 수 있다. 대화창에는 발견한 변경과 월 증감액이 표시되고, 마지막 줄의 **상세 보고서**에서 코드 위치, 단가, 계산 근거를 펼쳐 볼 수 있다.
 
-등록된 public GitHub 레포의 PR 을 웹훅으로 바로 받고(주기적인 조회가 놓친 것을 메운다), 새 커밋이 보이면 **diff · 레포 전체 · git 이력 · PR 설명**을 함께 분석하고, 켜져 있으면 **영향 있는 테스트만 골라 base · head 에서 실제로 돌려** 근거를 만든 뒤 판정해 PR 에 리뷰를 남긴다. LLM 의 말만 믿지 않는다: 근거는 정적 분석 · 이력 통계 · 실행 결과로 만들고, AI 지적은 그 층들에 비춰 확인하고(인덱스와 어긋나면 뺀다), 판정은 규칙이 계산한다.
+PR Guard는 **CLI + Skill**로 동작한다. Skill은 대화에서 기존 리뷰 조회와 새 분석 요청을 구분해 CLI를 호출한다. CLI는 PR Guard API에 요청하고, 서버는 기준 커밋과 변경 커밋을 비교한다. 분석이 끝나면 Skill이 CLI의 대화용 요약을 그대로 보여준다.
 
-- 프론트엔드: [pr-guard-web](https://github.com/dongguk-creative-fusion-2026/pr-guard-web)
-- 테스트·평가용 레포: [pr-guard-sandbox](https://github.com/dongguk-creative-fusion-2026/pr-guard-sandbox)
+## 시스템 아키텍처
+
+![Codex의 Skill이 CLI로 분석을 요청하고, API가 보안·DB 지적과 AWS 비용을 같은 리뷰로 묶어 대화창과 웹 보고서에 제공하는 구조](docs/images/pr-guard-architecture.png)
+
+**Skill은 명령을 선택하고, CLI는 분석 결과를 전달한다.** PR 링크만 주면 CLI의 `review`로 기존 결과를 조회한다. 새 분석을 요청하면 `analyze`가 PR의 현재 커밋에 대한 분석 ID를 반환하고, CLI는 `result`로 완료된 리뷰를 가져온다. GitHub 웹훅으로 시작한 리뷰도 같은 커밋의 결과를 조회할 수 있다.
+
+| 리뷰 영역 | 대화창에 보이는 내용 | 상세 보고서의 근거 |
+|---|---|---|
+| 보안 | 인증 검사 제거 등 발견한 변경 한 줄 | 검사 규칙, 변경 파일과 줄, 확인된 근거 |
+| DB 최적화 | DB 검사에서 보고한 문제 한 줄. 예를 들어 주문마다 배송 조회가 반복되는 변경 | `DATABASE`로 전달된 지적의 위치와 설명. 검사 결과에 포함된 경우 쿼리 횟수 등 관측 근거 |
+| AWS 비용 | EC2·SQS 등 서비스별 예상 월 증감액 | 변경 전후 리소스 구성과 요청 단위, 적용 리전·단가, 월 사용량에 따른 계산 결과 |
+
+서버는 보안·DB 지적을 `findings`에 담고, AWS 비용은 SDK 변경과 선택적 러너 실측값에 리전별 단가를 적용해 `costReview`로 반환한다. CLI는 두 필드를 대화용 표로 묶는다. 사용자가 마지막 줄의 보고서 링크를 열면 웹은 같은 분석 ID로 API를 조회해 항목별 근거를 보여준다.
+
+## Codex에서 첫 PR 분석하기
+
+1. [PR Guard 홈페이지](https://pr-guard-web.vercel.app/)에서 **Codex에 연결**을 눌러 Windows용 CLI와 Skill을 설치한다.
+2. 새 Codex 대화에서 아래처럼 요청한다. 링크만 보내면 기존 리뷰를 조회한다.
+
+   > 이 PR을 분석해줘. https://github.com/dongguk-creative-fusion-2026/pr-guard-sandbox/pull/26
+
+3. 대화창 요약에서 관심 있는 항목을 확인하고 **상세 보고서**를 연다. 분석을 실행하려면 API가 가동 중이고 대상 저장소가 등록되어 있어야 한다. 팀 프로젝트는 멤버 권한으로 로그인한다.
+
+### 대화창에서 보이는 결과
+
+아래는 세 영역에 모두 변경이 있는 경우의 **응답 형식 예시**다. 비용 행에는 NAT 생성과 SQS 메시지 변경을 함께 검증한 테스트 값을 사용했다. 월 100만 회 실행 기준으로 SQS 전송 횟수는 같지만, 메시지가 65,536바이트에서 65,537바이트로 커져 요청당 과금 단위가 하나 늘어난다.
+
+| 구분 | 발견한 변경 | 예상 월 증액 |
+|---|---|---:|
+| 보안 | 주문 로그에 고객 이메일 원문 기록 | — |
+| DB | 주문마다 배송 정보 조회 쿼리 반복 | — |
+| AWS · EC2 | NAT 게이트웨이 0 → 1개 | +$32.85 |
+| AWS · SQS | SendMessage 과금 단위 1 → 2 | +$0.40 |
+
+산정된 월 증감액 **+$33.25**. 실제 응답 마지막 줄에는 해당 리뷰의 보고서 URL이 붙는다.
+
+### 상세 보고서에서 월 사용량 바꿔 보기
+
+![월 사용량 선택기, 서비스별 변경 전후 월 비용 막대그래프, 변경 후 비용 비중과 상세 표](docs/images/aws-cost-report.png)
+
+위 캡처는 여섯 서비스를 함께 표시한 예시 보고서다. **$92.558**은 월 100만 회를 선택했을 때 금액을 산정할 수 있는 항목들의 **변경 후 월 비용 합계**다.
+
+- **월 사용량**에서 화살표로 값을 바꾸거나 목록 끝의 **직접 입력**을 선택한다. SQS 같은 사용료는 즉시 다시 계산되고, 같은 대수와 가동 시간을 적용한 리소스 유지 금액은 그대로다.
+- **서비스 행**을 펼치면 어느 SDK 호출이나 리소스 설정이 비용을 바꿨는지 볼 수 있다. **일부 미산정** 표시는 해당 서비스의 합계에 빠진 비용이 있다는 뜻이다. 항목을 펼쳐 추가로 필요한 설정이나 사용량을 확인한다.
+
+### 터미널에서 같은 리뷰 확인하기
+
+Windows MSI 설치 기준이다. Codex에서 사용하는 것과 같은 CLI를 PowerShell에서 직접 실행할 수 있다.
+
+```powershell
+$cli = Join-Path $env:LOCALAPPDATA 'PRGuard/Desktop/prguard.ps1'
+$prUrl = 'https://github.com/dongguk-creative-fusion-2026/pr-guard-sandbox/pull/26'
+
+& $cli doctor --json           # API 연결과 로그인 상태 확인
+& $cli review $prUrl --chat    # 기존 리뷰가 완료됐으면 대화용 요약 출력
+```
+
+새 분석이 필요하면 아래 명령을 실행한다. 대기 중이면 응답에 포함된 분석 ID로 진행 상태를 다시 조회한다.
+
+```powershell
+$review = & $cli analyze $prUrl --json | ConvertFrom-Json
+& $cli result $review.analysisId --wait 20 --chat
+```
+
+인증이 필요하면 `& $cli auth login --json`으로 로그인한다. 설치와 API 주소 설정은 [데스크톱 연결 가이드](docs/desktop-agent.md), 에이전트의 명령 선택과 응답 규칙은 [PR Guard Skill](skills/prguard/SKILL.md)에 정리되어 있다.
+
+### 개발·운영 문서
+
+[분석 파이프라인](#흐름) · [HTTP API](#api) · [로컬 실행](#로컬-실행) · [Railway 배포](#railway-배포) · [웹 저장소](https://github.com/dongguk-creative-fusion-2026/pr-guard-web)
 
 ## 데이터 정합성 불변식 검증 (Hypothesis)
 
