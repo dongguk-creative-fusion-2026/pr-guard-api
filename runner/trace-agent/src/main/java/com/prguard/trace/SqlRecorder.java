@@ -18,13 +18,13 @@ import java.util.concurrent.atomic.LongAdder;
  * DB 로 보낸 SQL 기록. HTTP 요청 하나, 또는 테스트 한 번(요청 밖에서 실행한 것)을 한 묶음으로 순서대로 남긴다.
  *
  * <pre>
- * {"sql": ["select …", …],
- *  "units": [{"test": "com.a.FooTest#list", "request": "GET /posts/1/comments", "failed": false,
- *             "truncated": false, "sql": [0, 1, 1, …]}, …],
+ * {"sql": ["select …", …], "methods": ["com.a.Foo#bar", …],
+ *  "units": [{"test": "com.a.FooTest#list", "request": "GET /posts/1/comments", "status": 200, "failed": false,
+ *             "truncated": false, "sql": [0, 1, 1, …], "at": [0, 0, -1, …]}, …],
  *  "unattributed": 12, "truncated": false}
  * </pre>
  *
- * test · request 는 모르면 null. 요청은 SQL 이 없어도 남긴다 (실행했지만 0 번). unattributed 는 앱 시작 · 마이그레이션 ·
+ * at 은 SQL 마다 그것을 실행한 가장 안쪽 프로젝트 함수(methods 번호, 모르면 -1)다. test · request · status 는 모르면 null. 요청은 SQL 이 없어도 남긴다 (실행했지만 0 번). unattributed 는 앱 시작 · 마이그레이션 ·
  * 다른 스레드처럼 어느 묶음인지 모르는 SQL 수다. truncated 면 상한에 걸려 일부가 빠졌으므로 횟수를 믿으면 안 된다.
  *
  * <p>부트스트랩 로더에 올라가 java.sql · 서블릿 타입을 볼 수 없으므로 Object 로 받는다.
@@ -42,8 +42,9 @@ public final class SqlRecorder {
     private static final Map<Ref, String> BATCHED = new ConcurrentHashMap<>();
     private static final ReferenceQueue<Object> COLLECTED = new ReferenceQueue<>();
     private static final ThreadLocal<Context> CONTEXT = ThreadLocal.withInitial(Context::new);
-    /** 아래 둘은 UNITS 를 잡고 쓴다 */
+    /** 아래 셋은 UNITS 를 잡고 쓴다 */
     private static final Map<String, Integer> TEXTS = new LinkedHashMap<>();
+    private static final Map<String, Integer> METHODS = new LinkedHashMap<>();
     private static final List<Unit> UNITS = new ArrayList<>();
     private static final LongAdder UNATTRIBUTED = new LongAdder();
     private static volatile boolean truncated;
@@ -127,6 +128,7 @@ public final class SqlRecorder {
         context.request = null;
         Object status = read(servlet, response, "HttpServletResponse", "getStatus");
         synchronized (UNITS) {
+            unit.status = status instanceof Integer code ? code : null;
             unit.failed = thrown != null || (status instanceof Integer code && code >= 500);
         }
     }
@@ -173,6 +175,11 @@ public final class SqlRecorder {
                 truncated = true;
             } else {
                 unit.sql.add(id);
+                String method = Recorder.currentMethod();
+                if (method != null) {
+                    METHODS.putIfAbsent(method, METHODS.size());
+                }
+                unit.at.add(method == null ? -1 : METHODS.get(method));
             }
         }
     }
@@ -222,13 +229,20 @@ public final class SqlRecorder {
             w.write(comma + Recorder.quote(text));
             comma = ",";
         }
+        w.write("],\"methods\":[");
+        comma = "";
+        for (String method : METHODS.keySet()) {
+            w.write(comma + Recorder.quote(method));
+            comma = ",";
+        }
         w.write("],\"units\":[");
         comma = "";
         for (Unit u : UNITS) {
             w.write(comma + "{\"test\":" + (u.test == null ? "null" : Recorder.quote(u.test))
                     + ",\"request\":" + (u.request == null ? "null" : Recorder.quote(u.request))
-                    + ",\"failed\":" + u.failed + ",\"truncated\":" + u.truncated
-                    + ",\"sql\":" + u.sql.toString().replace(" ", "") + "}");
+                    + ",\"status\":" + u.status + ",\"failed\":" + u.failed + ",\"truncated\":" + u.truncated
+                    + ",\"sql\":" + u.sql.toString().replace(" ", "")
+                    + ",\"at\":" + u.at.toString().replace(" ", "") + "}");
             comma = ",";
         }
         w.write("],\"unattributed\":" + UNATTRIBUTED.sum() + ",\"truncated\":" + truncated + "}");
@@ -246,6 +260,8 @@ public final class SqlRecorder {
         final String test;
         final String request;
         final List<Integer> sql = new ArrayList<>();
+        final List<Integer> at = new ArrayList<>();
+        Integer status;
         boolean failed;
         boolean truncated;
 

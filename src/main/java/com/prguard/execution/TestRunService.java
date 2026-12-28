@@ -16,6 +16,8 @@ import com.prguard.execution.JUnitReportParser.TestCase;
 import com.prguard.execution.TestRunner.Phase;
 import com.prguard.execution.TestRunner.RunnerStatus;
 import com.prguard.execution.TestRunner.TestRunJob;
+import com.prguard.query.QueryReview;
+import com.prguard.query.QueryTrace;
 import com.prguard.workspace.Checkout;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -373,6 +375,10 @@ public class TestRunService {
                     String.join("\n", untested.stream().limit(MAX_LISTED).toList()), "untested", Finding.TOOL));
         }
 
+        QueryReview.Report queries = QueryReview.review(querySide(base, baseCases), querySide(head, headCases),
+                plan.changed(), changedTests(selection));
+        findings.addAll(queries.findings());
+
         Map<String, Object> selected = selectionResult(selection, diff);
         findings.addAll(mutation(selection.mutation(), head, sink));
 
@@ -386,6 +392,9 @@ public class TestRunService {
         if (differing > 0) {
             summary += " · 결과 차이 " + differing;
         }
+        if (!queries.findings().isEmpty()) {
+            summary += " · 쿼리 지적 " + queries.findings().size();
+        }
         sink.done(Stage.EXEC_DIFF, summary, data(
                 "regressions", names(diff.regressions()),
                 "newFailures", names(diff.newFailures()),
@@ -395,9 +404,38 @@ public class TestRunService {
                 "coverage", coverage,
                 "behavior", behavior,
                 "traced", !headTrace.isEmpty(),
+                "queries", data("recorded", queries.recorded(), "measured", queries.measured(),
+                        "unmeasured", queries.unmeasured(), "rows", queries.rows(),
+                        "findings", queries.findings().stream().map(f -> data("ruleId", f.ruleId(), "title", f.title(),
+                                "file", f.file(), "line", f.line(), "evidence", f.evidence())).toList()),
                 "selection", selected,
                 "flaky", data("head", flaky, "base", baseFlaky.stream().limit(MAX_LISTED).toList())));
         return findings;
+    }
+
+    private QueryReview.Side querySide(Side side, List<TestCase> cases) {
+        Set<String> classes = new HashSet<>();
+        Set<String> failed = new HashSet<>();
+        for (TestCase t : cases) {
+            String type = TestSelector.topLevelOfTrace(t.name());
+            classes.add(type);
+            if (t.failed()) {
+                failed.add(type);
+            }
+        }
+        return new QueryReview.Side(QueryTrace.fromJson(runs.queries(side.runId), mapper), classes, failed);
+    }
+
+    /** 이번 PR 이 바꾼 테스트 클래스. 테스트를 고르지 않았으면 알 수 없어 null */
+    static Set<String> changedTests(TestSelection selection) {
+        if (TestSelection.OFF.equals(selection.mode())) {
+            return null;
+        }
+        Set<String> changed = new HashSet<>();
+        selection.tests().stream()
+                .filter(t -> t.reasons().stream().anyMatch(r -> "CHANGED_TEST".equals(r.kind())))
+                .forEach(t -> changed.add(t.className()));
+        return changed;
     }
 
     /**

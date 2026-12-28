@@ -95,6 +95,15 @@ report() {
   for f in "$WORK"/trace/trace-*.json; do
     [ -s "$f" ] && args+=(-F "trace=@$f;type=application/json")
   done
+  for f in "$WORK"/trace/sql-*.json; do
+    [ -s "$f" ] || continue
+    # API 가 받는 파일 하나의 상한은 10MB. 넘으면 보고서 전체가 거절되므로 SQL 기록만 뺀다
+    if [ "$(wc -c < "$f")" -gt 8000000 ]; then
+      echo "SQL 기록이 너무 커서 보내지 않음: $(basename "$f")" >&2
+      continue
+    fi
+    args+=(-F "sql=@$f;type=application/json")
+  done
   [ -s "$WORK/probe/probe.jsonl" ] && args+=(-F "probe=@$WORK/probe/probe.jsonl;type=application/json")
   for f in "$WORK"/pit/*/mutations.xml; do
     [ -s "$f" ] && args+=(-F "mutations=@$f;type=application/xml")
@@ -240,7 +249,8 @@ elif [ -z "${TRACE_PACKAGES:-}" ]; then
     head -20 | tr '/' '.' | paste -sd, -)
 fi
 if [ -n "${TRACE_PACKAGES:-}" ] && [ -f /opt/prguard/trace-agent.jar ]; then
-  export TRACE_PACKAGES TRACE_DIR="$WORK/trace"
+  # TRACE_SQL: 테스트가 DB 로 보낸 SQL 도 기록한다 (쿼리 리뷰)
+  export TRACE_PACKAGES TRACE_DIR="$WORK/trace" TRACE_SQL=on
   mkdir -p "$TRACE_DIR"
   export JAVA_TOOL_OPTIONS="-javaagent:/opt/prguard/trace-agent.jar ${JAVA_TOOL_OPTIONS:-}"
   echo "호출 기록 패키지: $TRACE_PACKAGES" >>"$LOG"

@@ -116,6 +116,18 @@ class SqlRecorderTest {
     }
 
     @Test
+    void sql_knowsTheProjectMethodThatRanIt_andRequestItsStatus() {
+        for (JsonNode u : root.path("units")) {
+            if (u.path("request").asText().equals("GET /orders/1")) {
+                assertEquals(200, u.path("status").asInt());
+                assertEquals(3, u.path("at").size());
+                u.path("at").forEach(i -> assertEquals("sample.app.OrdersTest#prepared",
+                        root.path("methods").get(i.asInt()).asText()));
+            }
+        }
+    }
+
+    @Test
     void startupAndOtherThreads_areCountedAsUnattributed() {
         assertEquals(2, root.path("unattributed").asInt());
         assertFalse(root.path("truncated").asBoolean());

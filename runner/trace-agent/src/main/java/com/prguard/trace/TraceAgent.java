@@ -149,10 +149,10 @@ public final class TraceAgent {
         return new JarFile(tmp);
     }
 
-    private static boolean matches(String name, List<String> prefixes) {
+    static boolean matches(String name, List<String> prefixes) {
         // Mockito · Spring CGLIB · Hibernate 가 런타임에 만든 클래스는 코드에 없는 함수라 뺀다
         if (name.contains("$MockitoMock$") || name.contains("$$") || name.contains("$ByteBuddy$")
-                || name.contains("$HibernateProxy$")) {
+                || name.contains("$HibernateProxy")) {
             return false;
         }
         for (String p : prefixes) {

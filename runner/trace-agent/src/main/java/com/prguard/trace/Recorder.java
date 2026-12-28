@@ -89,6 +89,17 @@ public final class Recorder {
         }
     }
 
+    /** 이 스레드가 지금 실행 중인 가장 안쪽 프로젝트 함수. 없으면 null */
+    static String currentMethod() {
+        Stack stack = STACK.get();
+        if (stack.size == 0) {
+            return null;
+        }
+        synchronized (NAMES) {
+            return NAMES.get(stack.peek());
+        }
+    }
+
     /** 같은 테스트 함수를 다시 실행했는지 구분하는 번호 */
     static int currentRun() {
         return CURRENT_TEST.get()[1];
