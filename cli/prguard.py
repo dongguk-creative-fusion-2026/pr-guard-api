@@ -42,10 +42,16 @@ class Client:
         self.store = Credentials(self.origin)
         self.http = build_opener(NoRedirect())
 
+    def credential(self, operation, *args):
+        try:
+            return getattr(self.store, operation)(*args)
+        except OSError as exc:
+            raise Failure("CREDENTIAL_STORE_UNAVAILABLE", "Windows 자격 증명 저장소에 접근할 수 없습니다.") from exc
+
     def request(self, method, path, data=None, authenticated=False):
         headers = {"Content-Type": "application/json"}
         if authenticated:
-            token = self.store.get("access")
+            token = self.credential("get", "access")
             if not token:
                 raise Failure("AUTH_REQUIRED", "로그인이 필요합니다.")
             headers["Authorization"] = "Bearer " + token
@@ -61,24 +67,24 @@ class Client:
                 body = {}
             code = body.get("code", "HTTP_ERROR")
             if authenticated and code == "AUTH_REQUIRED":
-                self.store.delete("access")
+                self.credential("delete", "access")
             raise Failure(code, body.get("message", f"HTTP {exc.code}")) from exc
         except (URLError, TimeoutError) as exc:
             raise Failure("UNREACHABLE", "PR Guard 서버에 연결할 수 없습니다.") from exc
 
     def login(self, open_browser):
-        if self.store.get("access"):
+        if self.credential("get", "access"):
             return {"status": "AUTHENTICATED"}
-        pending = json.loads(self.store.get("pending") or "{}")
+        pending = json.loads(self.credential("get", "pending") or "{}")
         opened = False
         if pending and pending["expiresAt"] <= time.time():
-            self.store.delete("pending")
+            self.credential("delete", "pending")
             raise Failure("AUTH_EXPIRED", "승인 시간이 지났습니다. 로그인을 다시 시작하세요.")
         if not pending:
             pending = self.request("POST", "auth/device")
             checked_url(pending["verificationUrl"])
             pending["expiresAt"] = time.time() + pending["expiresIn"]
-            self.store.set("pending", json.dumps(pending))
+            self.credential("set", "pending", json.dumps(pending))
             if open_browser:
                 opened = webbrowser.open(pending["verificationUrl"])
         else:
@@ -87,24 +93,24 @@ class Client:
             except Failure as exc:
                 if exc.code != "AUTH_PENDING":
                     if exc.code in {"AUTH_EXPIRED", "AUTH_DENIED"}:
-                        self.store.delete("pending")
+                        self.credential("delete", "pending")
                     raise
             else:
-                self.store.set("access", session["accessToken"])
-                self.store.delete("pending")
+                self.credential("set", "access", session["accessToken"])
+                self.credential("delete", "pending")
                 return {"status": "AUTHENTICATED"}
         return {"status": "AUTH_PENDING", "userCode": pending["userCode"], "verificationUrl": pending["verificationUrl"],
                 "browserOpened": opened, "pollAfterSeconds": 5}
 
     def logout(self):
-        if self.store.get("access"):
+        if self.credential("get", "access"):
             try:
                 self.request("DELETE", "auth/session", authenticated=True)
             except Failure as exc:
                 if exc.code != "AUTH_REQUIRED":
                     raise
-        self.store.delete("access")
-        self.store.delete("pending")
+        self.credential("delete", "access")
+        self.credential("delete", "pending")
         return {"status": "SIGNED_OUT"}
 
     def result(self, analysis_id, wait):
@@ -160,7 +166,13 @@ def pull_url(value, explicit):
 
 def doctor(client):
     git, names = repositories()
-    checks = {"git": git, "repositories": names, "sessionStored": bool(client.store.get("access"))}
+    checks = {"git": git, "repositories": names}
+    try:
+        checks["sessionStored"] = bool(client.credential("get", "access"))
+        checks["credentialStore"] = "OK"
+    except Failure as exc:
+        checks["sessionStored"] = None
+        checks["credentialStore"] = exc.code
     try:
         checks["projects"] = client.analysis_request("GET", "analyses/projects")
         checks["api"] = "OK"

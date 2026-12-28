@@ -1,10 +1,12 @@
+param([string]$InstallRoot = (Join-Path $env:LOCALAPPDATA 'PRGuard/bin'))
+
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $manifest = Get-Content -Raw -LiteralPath (Join-Path $root 'manifest.json') | ConvertFrom-Json
 $arch = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant().Replace('x64','amd64')
 if ($manifest.target -ne "windows/$arch") { throw "This bundle targets $($manifest.target)" }
 if ($manifest.sha256 -notmatch '^[a-f0-9]{64}$') { throw 'Invalid manifest' }
-$parent = Join-Path $env:LOCALAPPDATA 'PRGuard/bin'
+$parent = [IO.Path]::GetFullPath($InstallRoot)
 $dir = Join-Path $parent $manifest.sha256
 $target = Join-Path $dir 'prguard.ps1'
 if (!(Test-Path -LiteralPath $target)) {
