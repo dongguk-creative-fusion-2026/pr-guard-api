@@ -166,7 +166,7 @@ public class TestRunService {
             String reason = describe(e);
             log.warn("실행 검증 실패: {}", reason, e);
             sink.failed(Stage.EXEC_PREPARE, reason);
-            note.accept("DB 쿼리 비교 안 함: 실행 검증 실패");
+            note.accept("DB 쿼리 비교 안 함 (실행 검증 실패)");
             for (Side s : sides) {
                 if (s.runId > 0) {
                     runs.fail(s.runId, reason, null, null);
@@ -288,7 +288,7 @@ public class TestRunService {
                                   Consumer<String> note) {
         if (base.result == null || !"DONE".equals(base.result.status())) {
             sink.skipped(Stage.EXEC_DIFF, "base 실행이 끝나지 않아 비교하지 않음");
-            note.accept("DB 쿼리 비교 안 함: base 실행이 끝나지 않음");
+            note.accept("DB 쿼리 비교 안 함 (base 실행이 끝나지 않음)");
             sink.skipped(Stage.EXEC_MUTATION, "base 실행이 끝나지 않음");
             return List.of();
         }
@@ -296,7 +296,7 @@ public class TestRunService {
             // base 는 빌드 · 테스트가 됐는데 head 는 안 됨 = 이번 PR 이 빌드를 깨뜨렸을 가능성
             String reason = head.result == null ? "실행 실패" : head.result.error();
             sink.skipped(Stage.EXEC_MUTATION, "head 빌드 · 테스트 실패");
-            note.accept("DB 쿼리 비교 안 함: head 빌드 · 테스트 실패");
+            note.accept("DB 쿼리 비교 안 함 (head 빌드 · 테스트 실패)");
             sink.done(Stage.EXEC_DIFF, "head 빌드 · 테스트 실패", data("headFailed", true, "reason", reason));
             return List.of(new Finding("EXEC_HEAD_BUILD_FAILED", Category.IMPACT, Severity.BLOCKER, null, null,
                     "head 에서 빌드 · 테스트를 실행하지 못함",

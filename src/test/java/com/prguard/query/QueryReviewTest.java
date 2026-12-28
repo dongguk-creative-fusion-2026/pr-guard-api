@@ -266,7 +266,8 @@ class QueryReviewTest {
         assertThat(report.findings()).isNotEmpty()
                 .allMatch(f -> f.category() == com.prguard.analysis.Category.DATABASE);
         assertThat(report.note()).isEqualTo(
-                "DB 쿼리 비교: 요청 · 테스트 1개를 비교함, 1개는 측정하지 못함 (요청이 실패했거나 기록이 일부 빠짐 1개)");
-        assertThat(QueryReview.review(rec().side(), rec().side(), List.of(), Set.of()).note()).contains("비교하지 못함");
+                "DB 쿼리 비교 · 요청과 테스트 1개를 비교함, 1개는 측정하지 못함 (요청이 실패했거나 기록이 일부 빠짐 1개)");
+        assertThat(QueryReview.review(rec().side(), rec().side(), List.of(), Set.of()).note())
+                .contains("비교 안 함").doesNotContain(": ");
     }
 }

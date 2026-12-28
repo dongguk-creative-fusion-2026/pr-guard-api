@@ -53,12 +53,12 @@ public final class QueryReview {
     public record Report(boolean recorded, int measured, Map<String, Integer> unmeasured, List<Row> rows,
                          List<Finding> findings) {
 
-        /** 보고서의 "분석 범위와 제한"에 남길 한 줄. 지적이 없을 때 "문제 없음"과 "측정 못 함"을 구분하게 한다 */
+        /** 보고서의 "분석 범위와 제한"에 남길 한 줄. 보고서 API 는 ": " 앞까지만 내보내므로 쓰지 않는다. 지적이 없을 때 "문제 없음"과 "측정 못 함"을 구분하게 한다 */
         public String note() {
             if (!recorded) {
-                return "DB 쿼리 비교: 실행된 SQL 기록이 없어 비교하지 못함";
+                return "DB 쿼리 비교 안 함 (실행된 SQL 기록이 없음)";
             }
-            String note = "DB 쿼리 비교: 요청 · 테스트 " + measured + "개를 비교함";
+            String note = "DB 쿼리 비교 · 요청과 테스트 " + measured + "개를 비교함";
             if (unmeasured.isEmpty()) {
                 return note;
             }
