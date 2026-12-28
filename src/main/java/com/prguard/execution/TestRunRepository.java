@@ -187,6 +187,19 @@ public class TestRunRepository {
                 .query(String.class).optional().orElse(null);
     }
 
+    /** 요청 · 테스트마다 실행한 SQL ({@link com.prguard.query.QueryTrace}) */
+    public void saveQueries(long id, String queriesJson) {
+        jdbc.sql("UPDATE test_runs SET queries = CAST(:queries AS jsonb) WHERE id = :id")
+                .param("id", id)
+                .param("queries", queriesJson)
+                .update();
+    }
+
+    public String queries(long id) {
+        return jdbc.sql("SELECT queries::text FROM test_runs WHERE id = :id").param("id", id)
+                .query(String.class).optional().orElse(null);
+    }
+
     public void saveMutation(long id, String mutationJson) {
         jdbc.sql("UPDATE test_runs SET mutation = CAST(:mutation AS jsonb) WHERE id = :id")
                 .param("id", id)

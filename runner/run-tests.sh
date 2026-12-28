@@ -14,6 +14,7 @@
 # head 는 테스트 뒤 {CALLBACK_URL}/mutation 의 계획대로 PIT 변이 테스트를 돌리고 mutations.xml 을 함께 보낸다.
 # head 는 {CALLBACK_URL}/sonar 에 설정이 있으면 JaCoCo 로 커버리지를 모으고, 테스트 뒤 sonar-scanner 로 SonarCloud 에
 # PR 분석을 올린다 (토큰은 그때 {CALLBACK_URL}/sonar/token 에서 한 번만 받는다). 처리 작업 id 를 보고서에 싣는다.
+# PostgreSQL 이 필요한 Spring Boot 레포면 이 컨테이너 안에 빈 PostgreSQL 을 띄워 연결한다 (temp_db_wanted).
 # 지원: Gradle wrapper(gradlew), Maven wrapper(mvnw)
 set -uo pipefail
 : "${REPO_URL:?}" "${SHA:?}" "${CALLBACK_URL:?}" "${RUN_TOKEN:?}"
@@ -95,6 +96,15 @@ report() {
   fi
   for f in "$WORK"/trace/trace-*.json; do
     [ -s "$f" ] && args+=(-F "trace=@$f;type=application/json")
+  done
+  for f in "$WORK"/trace/sql-*.json; do
+    [ -s "$f" ] || continue
+    # API 가 받는 파일 하나의 상한은 10MB. 넘으면 보고서 전체가 거절되므로 SQL 기록만 뺀다
+    if [ "$(wc -c < "$f")" -gt 8000000 ]; then
+      echo "SQL 기록이 너무 커서 보내지 않음: $(basename "$f")" >&2
+      continue
+    fi
+    args+=(-F "sql=@$f;type=application/json")
   done
   [ -s "$WORK/probe/probe.jsonl" ] && args+=(-F "probe=@$WORK/probe/probe.jsonl;type=application/json")
   for f in "$WORK"/pit/*/mutations.xml; do
@@ -241,7 +251,8 @@ elif [ -z "${TRACE_PACKAGES:-}" ]; then
     head -20 | tr '/' '.' | paste -sd, -)
 fi
 if [ -n "${TRACE_PACKAGES:-}" ] && [ -f /opt/prguard/trace-agent.jar ]; then
-  export TRACE_PACKAGES TRACE_DIR="$WORK/trace"
+  # TRACE_SQL: 테스트가 DB 로 보낸 SQL 도 기록한다 (쿼리 리뷰)
+  export TRACE_PACKAGES TRACE_DIR="$WORK/trace" TRACE_SQL=on
   mkdir -p "$TRACE_DIR"
   export JAVA_TOOL_OPTIONS="-javaagent:/opt/prguard/trace-agent.jar ${JAVA_TOOL_OPTIONS:-}"
   echo "호출 기록 패키지: $TRACE_PACKAGES" >>"$LOG"
@@ -258,20 +269,82 @@ fi
 # 관측 테스트(동작 diff)가 결과를 쓰는 곳. 테스트 JVM 이 물려받는다
 export PRGUARD_PROBE_DIR="$WORK/probe"
 
+# 임시 PostgreSQL: 빈 DB 를 이 컨테이너 안(127.0.0.1)에만 띄우고 스프링 설정보다 앞서는 환경 변수로 연결한다.
+# 스키마는 레포의 마이그레이션이나 ddl-auto 가 만든다. 컨테이너가 끝나면 함께 사라진다
+PG_BIN="${PG_BIN:-$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | tail -1)}"
+PG_PORT="${PG_PORT:-5432}"
+TEMP_DB=off
+
+# 테스트용 DB 를 스스로 준비하는 레포를 바꿔치기하면 잘 돌던 테스트가 깨진다. 확실할 때만 켠다
+temp_db_wanted() {
+  local builds configs apps
+  # 내용을 먼저 변수에 담는다. 파이프로 grep -q 에 바로 넘기면 pipefail 때문에 찾고도 실패로 끝날 수 있다
+  builds=$(find . \( -name 'build.gradle*' -o -name pom.xml -o -name '*.versions.toml' \) -not -path '*/build/*' \
+    -not -path '*/target/*' -exec cat {} + 2>/dev/null)
+  configs=$(find . -path '*/resources/*' \( -name 'application*.yml' -o -name 'application*.yaml' -o -name 'application*.properties' \) \
+    -not -path '*/build/*' -not -path '*/target/*' -exec cat {} + 2>/dev/null)
+  grep -q 'org\.postgresql' <<<"$builds" || return 1
+  if grep -qiE 'com\.h2database|hsqldb|org\.apache\.derby|testcontainers|embedded-(postgres|database)' <<<"$builds"; then
+    echo "임시 PostgreSQL 안 씀: 레포가 테스트용 DB 를 따로 준비함" >>"$LOG"
+    return 1
+  fi
+  if grep -oE 'jdbc:[a-z0-9]+' <<<"$configs" | sort -u | grep -v '^jdbc:postgresql$' >/dev/null; then
+    echo "임시 PostgreSQL 안 씀: PostgreSQL 이 아닌 DB 설정이 있음" >>"$LOG"
+    return 1
+  fi
+  # 앱이 여럿이면 서로 다른 스키마가 한 DB 에서 부딪힌다
+  apps=$(grep -rlE --include='*.java' --include='*.kt' '^[[:space:]]*@([a-z.]+\.)?SpringBootApplication' . 2>/dev/null | grep -c '/src/main/')
+  if [ "$apps" -ne 1 ]; then
+    echo "임시 PostgreSQL 안 씀: Spring Boot 앱이 $apps개" >>"$LOG"
+    return 1
+  fi
+}
+
+# 빈 DB 로 새로 시작한다. 테스트를 다시 돌릴 때 앞 실행이 남긴 데이터가 결과를 바꾸지 않게 한다
+reset_db() {
+  [ "$TEMP_DB" = on ] || return 0
+  local data="$WORK/pgdata"
+  [ -d "$data" ] && "$PG_BIN/pg_ctl" -D "$data" -m immediate -w stop >>"$LOG" 2>&1
+  rm -rf "$data"
+  # 버릴 데이터라 디스크에 확실히 쓰지 않는다. 커넥션은 스프링 컨텍스트마다 풀을 하나씩 만들어 넉넉히 둔다
+  "$PG_BIN/initdb" -D "$data" -U prguard --auth=trust -E UTF8 --locale=C --no-sync >>"$LOG" 2>&1 &&
+    "$PG_BIN/pg_ctl" -D "$data" -l "$WORK/pg.log" -w -t 30 start -o "-p $PG_PORT -c listen_addresses=127.0.0.1 \
+      -c unix_socket_directories= -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c shared_buffers=64MB \
+      -c max_connections=500 -c jit=off -c max_parallel_workers_per_gather=0" >>"$LOG" 2>&1
+}
+
+if [ -x "$PG_BIN/initdb" ] && temp_db_wanted; then
+  TEMP_DB=on
+  if reset_db; then
+    export SPRING_DATASOURCE_URL="jdbc:postgresql://127.0.0.1:$PG_PORT/postgres"
+    export SPRING_DATASOURCE_USERNAME=prguard SPRING_DATASOURCE_PASSWORD=prguard
+    # 데이터를 채우는 관측 테스트는 이 값이 있을 때만 돈다 (진짜일 수 있는 DB 에는 넣지 않는다)
+    export PRGUARD_TEMP_DB=on
+    echo "임시 PostgreSQL 연결" >>"$LOG"
+  else
+    TEMP_DB=off
+    echo "임시 PostgreSQL 을 띄우지 못함 (레포 설정 그대로 실행)" >>"$LOG"
+    [ -f "$WORK/pg.log" ] && tail -5 "$WORK/pg.log" >>"$LOG"
+  fi
+fi
+db_note() {
+  [ "$TEMP_DB" = on ] && echo " · 임시 PostgreSQL"
+}
+
 has_reports() {
   [ -n "$(find . \( -path '*/build/test-results/*' -o -path '*/target/surefire-reports/*' \) -name 'TEST-*.xml' -print -quit 2>/dev/null)" ]
 }
 
 run_build() {
   if [ -f ./gradlew ]; then
-    progress building "Gradle 빌드 · 테스트$(cache_note)"
+    progress building "Gradle 빌드 · 테스트$(cache_note)$(db_note)"
     chmod +x ./gradlew
     # --continue: 실패한 테스트가 있어도 나머지 모듈 테스트를 계속 돌린다
     local select=()
     [ "$SELECTION" = filter ] && select=(-I "$WORK/select.gradle")
     ./gradlew test --no-daemon --continue --console=plain "${select[@]}" >>"$LOG" 2>&1
   else
-    progress building "Maven 빌드 · 테스트$(cache_note)"
+    progress building "Maven 빌드 · 테스트$(cache_note)$(db_note)"
     chmod +x ./mvnw
     local select=()
     if [ "$SELECTION" = filter ]; then
@@ -310,6 +383,7 @@ mutate() {
     esac
   done < "$WORK/mutation.txt"
   [ "${#classes[@]}" -gt 0 ] && [ "${#tests[@]}" -gt 0 ] || return 0
+  reset_db
   progress mutating "변이 심는 중 (클래스 $((${#classes[@]} / 2))개)"
 
   # 테스트 클래스패스: 모듈마다 "모듈 경로 줄 + 클래스패스 줄"
@@ -388,6 +462,7 @@ rerun_failed() {
   mapfile -t failed < <(printf '%s\n' "${failed[@]}" | sort -u | head -20)
   rm -rf "$WORK/first" "$WORK/rerun" && mkdir -p "$WORK/first" "$WORK/rerun"
   find . "${RESULT_FIND[@]}" -exec cp --parents {} "$WORK/first/" \;
+  reset_db
   progress rerunning "실패한 테스트 ${#failed[@]}개 다시 실행 (flaky 판별)"
   printf '%s\n' "${failed[@]}" > "$WORK/rerun-tests.txt"
   echo "flaky 판별: 실패한 테스트 클래스 ${#failed[@]}개 다시 실행" >>"$LOG"
@@ -475,9 +550,13 @@ if [ "${#EXTRA[@]}" -gt 0 ] && ! has_reports; then
   rm -f "${EXTRA[@]}"
   rm -rf "$WORK/trace"/* "$WORK/probe"
   EVIDENCE_DROPPED=compile
+  reset_db
   run_build
   code=$?
 fi
+
+# 쿼리 관측 테스트가 무엇을 채우고 불렀는지
+[ -s "$PRGUARD_PROBE_DIR/query.txt" ] && cat "$PRGUARD_PROBE_DIR/query.txt" >>"$LOG"
 
 # 테스트가 돌았을 때만 (빌드 실패면 다시 돌리거나 변이를 심을 수 없다)
 if has_reports; then
