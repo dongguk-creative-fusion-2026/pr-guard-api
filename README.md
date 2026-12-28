@@ -147,6 +147,16 @@ ReviewWorker (10초마다) — PENDING 하나를 집어서
 3. **기록**: trace-agent 가 JDBC 실행을 요청 단위로 모은다 (`TRACE_SQL=on`). 저장할 때 값은 지우고 쿼리 모양만 남긴다 (`test_runs.queries`).
 4. **비교** (`QueryReview`): 값만 다른 같은 쿼리가 5번 이상 반복되고 base 보다 뚜렷이 늘었으면 `EXEC_QUERY_REPEATED_READ` · `EXEC_QUERY_REPEATED_WRITE`(MINOR), 그 밖에 늘어난 것은 `EXEC_QUERY_INCREASE`(INFO). 원래 있던 반복은 지적하지 않는다. MINOR · INFO 라 판정은 바꾸지 않는다.
 5. **비교하지 않는 것**: 한쪽에서 실패한 요청, 응답 코드가 달라진 요청, 이번 PR 이 바꾼 테스트 등은 이유별로 세어 `EXEC_DIFF` 의 `queries.unmeasured` 에 남긴다. 재지 못한 것을 "문제 없음"으로 보이지 않기 위해서다.
+6. **보고서**: 지적은 `DATABASE` 분류라 웹 보고서(`/agent/reports/{id}`)와 채팅 요약의 "DB 최적화" 칸에 나온다. 비교한 수와 재지 못한 이유는 보고서의 "분석 범위와 제한"에 한 줄로 남는다 (실행 검증이 꺼져 있을 때도).
+
+실행은 모두 우리 서버가 띄운 러너 컨테이너 안에서 한다. GitHub 에서는 소스만 받고, DB 도 러너 안에 잠깐 떴다가 컨테이너와 함께 사라진다. 서버에 docker 가 있으면 API 를 그 서버에서 직접 실행하고 다음처럼 켠다 (API 이미지에는 docker 명령이 없다).
+
+```bash
+docker build -t pr-guard-test-runner runner
+EXEC_RUNNER=docker EXEC_IMAGE=pr-guard-test-runner EXEC_CALLBACK_URL=http://host.docker.internal:8080 java -jar app.jar
+```
+
+프로젝트 설정의 실행 검증도 켜야 한다. PR 코드는 믿을 수 없으므로 API 프로세스 안이나 같은 컨테이너에서 직접 실행하지 않는다 (DB 비밀번호 · 토큰이 노출된다).
 
 한계: 쿼리 수만 보고 실행 시간이나 인덱스는 보지 않는다. 자동으로 만든 본문이 앱의 검사를 통과하지 못하면 그 API 는 재지 못한다. Kafka · Redis 처럼 다른 서버가 있어야 뜨는 앱은 관측 테스트가 돌지 않는다.
 

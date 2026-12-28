@@ -167,13 +167,16 @@ public class AnalysisPipeline {
             // 실행 검증(base · head 테스트)은 오래 걸리고 다른 분석 결과를 쓰지 않으므로 소스가 준비되면 바로 시작한다
             if (!testRuns.enabled()) {
                 testRuns.skipAll(sink, "실행 환경 준비 중");
+                ctx.note("DB 쿼리 비교 안 함: 서버의 실행 검증이 꺼져 있음");
             } else if (!execEnabled) {
                 testRuns.skipAll(sink, "프로젝트 설정에서 실행 검증 꺼짐");
+                ctx.note("DB 쿼리 비교 안 함: 프로젝트 설정에서 실행 검증이 꺼져 있음");
             } else if (checkout == null) {
                 testRuns.skipAll(sink, "소스가 없어 건너뜀");
             } else {
                 Checkout source = checkout;
-                execution = CompletableFuture.supplyAsync(() -> testRuns.verify(reviewId, pull, source, sink, plan, selection),
+                execution = CompletableFuture.supplyAsync(() -> testRuns.verify(reviewId, pull, source, sink, plan, selection,
+                                ctx::note),
                         executor);
             }
             if (checkout != null) {

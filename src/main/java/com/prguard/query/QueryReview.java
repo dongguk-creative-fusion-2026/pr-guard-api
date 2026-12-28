@@ -52,6 +52,20 @@ public final class QueryReview {
      */
     public record Report(boolean recorded, int measured, Map<String, Integer> unmeasured, List<Row> rows,
                          List<Finding> findings) {
+
+        /** 보고서의 "분석 범위와 제한"에 남길 한 줄. 지적이 없을 때 "문제 없음"과 "측정 못 함"을 구분하게 한다 */
+        public String note() {
+            if (!recorded) {
+                return "DB 쿼리 비교: 실행된 SQL 기록이 없어 비교하지 못함";
+            }
+            String note = "DB 쿼리 비교: 요청 · 테스트 " + measured + "개를 비교함";
+            if (unmeasured.isEmpty()) {
+                return note;
+            }
+            return note + ", " + unmeasured.values().stream().mapToInt(Integer::intValue).sum() + "개는 측정하지 못함 ("
+                    + String.join(", ", unmeasured.entrySet().stream()
+                            .map(e -> e.getKey() + " " + e.getValue() + "개").toList()) + ")";
+        }
     }
 
     /** 같은 문제(규칙 · 쿼리 · 실행한 함수)가 나온 묶음들. worst 는 가장 많이 늘어난 것 */
@@ -231,14 +245,14 @@ public final class QueryReview {
         if (!others.isEmpty()) {
             evidence.append("\n같은 문제: ").append(String.join(", ", others.stream().limit(MAX_LISTED).toList()));
         }
-        return new Finding(read ? "EXEC_QUERY_REPEATED_READ" : "EXEC_QUERY_REPEATED_WRITE", Category.RISK, Severity.MINOR,
+        return new Finding(read ? "EXEC_QUERY_REPEATED_READ" : "EXEC_QUERY_REPEATED_WRITE", Category.DATABASE, Severity.MINOR,
                 target == null ? null : target.file(), target == null ? null : target.line(),
-                what + "가 반복됨: " + r.worst.base() + "번 → " + r.worst.head() + "번", message, evidence.toString(),
+                brief(r.where.get(0)) + " 에서 " + what + "가 반복됨: " + r.worst.base() + "번 → " + r.worst.head() + "번", message, evidence.toString(),
                 "query:" + r.worst.sql() + "|" + r.caller, Finding.TOOL);
     }
 
     private static Finding increased(List<Row> rows) {
-        return new Finding("EXEC_QUERY_INCREASE", Category.RISK, Severity.INFO, null, null,
+        return new Finding("EXEC_QUERY_INCREASE", Category.DATABASE, Severity.INFO, null, null,
                 "실행하는 쿼리가 늘어난 곳 " + rows.size() + "개",
                 "같은 요청 · 테스트인데 이 PR 을 적용하면 쿼리를 더 많이 실행합니다. 필요한 쿼리인지 확인해 주세요.",
                 String.join("\n", rows.stream().limit(MAX_LISTED)
@@ -269,6 +283,11 @@ public final class QueryReview {
             return u.request();
         }
         return u.test().substring(u.test().substring(0, u.test().indexOf('#') + 1).lastIndexOf('.') + 1);
+    }
+
+    /** 보고서 목록과 채팅에는 제목만 보인다 */
+    private static String brief(String label) {
+        return label.length() > 80 ? label.substring(0, 80) + "…" : label;
     }
 
     private static String cut(String sql) {

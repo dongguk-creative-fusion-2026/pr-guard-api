@@ -93,7 +93,7 @@ class QueryReviewTest {
         Finding f = report.findings().get(0);
         assertThat(f.ruleId()).isEqualTo("EXEC_QUERY_REPEATED_READ");
         assertThat(f.severity()).isEqualTo(Severity.MINOR);
-        assertThat(f.title()).isEqualTo("users 조회가 반복됨: 0번 → 10번");
+        assertThat(f.title()).isEqualTo("GET /c 에서 users 조회가 반복됨: 0번 → 10번");
         assertThat(f.file()).isEqualTo("src/main/java/a/CommentResponse.java");
         assertThat(f.line()).isEqualTo(12);
         assertThat(f.evidence()).contains("GET /c 에서 0번 → 10번", "select * from users where id = ?", CALLER);
@@ -253,5 +253,20 @@ class QueryReviewTest {
 
         assertThat(trace.sql()).containsExactly("select * from users where email = ?");
         assertThat(SqlNormalizer.normalize(trace.sql().get(0)).sql()).isEqualTo(trace.sql().get(0));
+    }
+
+    @Test
+    void 보고서에_DB_최적화로_남기고_잰_범위를_적는다() {
+        Side base = rec().get("GET /posts", LIST, CALLER, 1).get("GET /bad", LIST, CALLER, 1).side();
+        Side head = rec().get("GET /posts", LIST, CALLER, 1, USER, CALLER, 20)
+                .unit(TEST, "GET /bad", 500, true, LIST, CALLER, 1).side();
+
+        Report report = QueryReview.review(base, head, List.of(), Set.of());
+
+        assertThat(report.findings()).isNotEmpty()
+                .allMatch(f -> f.category() == com.prguard.analysis.Category.DATABASE);
+        assertThat(report.note()).isEqualTo(
+                "DB 쿼리 비교: 요청 · 테스트 1개를 비교함, 1개는 측정하지 못함 (요청이 실패했거나 기록이 일부 빠짐 1개)");
+        assertThat(QueryReview.review(rec().side(), rec().side(), List.of(), Set.of()).note()).contains("비교하지 못함");
     }
 }
