@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.prguard.common.ApiException;
 import com.prguard.execution.JUnitReportParser.TestCase;
+import com.prguard.query.QueryTrace;
 import com.prguard.sonar.SonarService;
 import java.io.IOException;
 import java.io.InputStream;
@@ -239,6 +240,7 @@ public class TestRunController {
      * @param probe    관측 테스트 기록 (probe.jsonl)
      * @param mutations 변경분 변이 테스트 결과 (PIT mutations.xml, head 만)
      * @param rerun    실패한 테스트 클래스만 다시 돌린 JUnit 보고서 (flaky 판별)
+     * @param sql      JVM 마다 남긴 SQL 기록 (sql-*.json)
      * @param sonarTask  SonarCloud 에 올린 분석의 처리 작업 id (head 만)
      * @param sonarError SonarCloud 스캔을 하지 못했으면 그 이유
      */
@@ -254,6 +256,7 @@ public class TestRunController {
                        @RequestParam(value = "probe", required = false) List<MultipartFile> probe,
                        @RequestParam(value = "mutations", required = false) List<MultipartFile> mutations,
                        @RequestParam(value = "rerun", required = false) List<MultipartFile> rerun,
+                       @RequestParam(value = "sql", required = false) List<MultipartFile> sql,
                        @RequestParam(value = "sonarTask", required = false) String sonarTask,
                        @RequestParam(value = "sonarError", required = false) String sonarError,
                        @RequestParam(value = "sqsCost", required = false) MultipartFile sqsCost)
@@ -280,6 +283,13 @@ public class TestRunController {
                 parts.add(file.getBytes());
             }
             runs.saveProbe(id, json(BehaviorDiff.parse(parts, mapper)));
+        }
+        if (sql != null && !sql.isEmpty()) {
+            List<byte[]> parts = new ArrayList<>();
+            for (MultipartFile file : sql) {
+                parts.add(file.getBytes());
+            }
+            runs.saveQueries(id, json(QueryTrace.merge(parts, mapper)));
         }
         // 결과보다 먼저 저장한다. 결과가 저장되면 비교가 바로 시작되기 때문이다
         if (trace != null && !trace.isEmpty() || evidenceDropped != null) {

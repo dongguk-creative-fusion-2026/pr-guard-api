@@ -16,6 +16,8 @@ import com.prguard.execution.JUnitReportParser.TestCase;
 import com.prguard.execution.TestRunner.Phase;
 import com.prguard.execution.TestRunner.RunnerStatus;
 import com.prguard.execution.TestRunner.TestRunJob;
+import com.prguard.query.QueryReview;
+import com.prguard.query.QueryTrace;
 import com.prguard.workspace.Checkout;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -32,6 +34,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -101,15 +104,17 @@ public class TestRunService {
     /** base · head 에서 테스트를 돌리고 비교해 지적을 돌려준다. 끝날 때까지 기다린다. */
     public List<Finding> verify(Long reviewId, PullInfo pull, Checkout checkout, EventSink sink) {
         return verify(reviewId, pull, checkout, sink, CompletableFuture.completedFuture(EvidencePlan.EMPTY),
-                CompletableFuture.completedFuture(TestSelection.off("선택 없음")));
+                CompletableFuture.completedFuture(TestSelection.off("선택 없음")), note -> { });
     }
 
     /**
      * @param plan      증거 테스트와 바뀐 메서드. 러너가 뜬 뒤에 채워진다
      * @param selection 돌릴 테스트. 러너가 뜬 뒤 인덱스가 끝나면 채워진다
+     * @param note      보고서에 남길 분석 범위와 제한
      */
     public List<Finding> verify(Long reviewId, PullInfo pull, Checkout checkout, EventSink sink,
-                                CompletableFuture<EvidencePlan> plan, CompletableFuture<TestSelection> selection) {
+                                CompletableFuture<EvidencePlan> plan, CompletableFuture<TestSelection> selection,
+                                Consumer<String> note) {
         if (!enabled()) {
             skipAll(sink, "실행 환경 준비 중");
             return List.of();
@@ -156,11 +161,12 @@ public class TestRunService {
                     "head", head.runnerName,
                     "ms", System.currentTimeMillis() - prepareStarted));
             watch(sides, sink);
-            return compare(base, head, sink, planOf(plan), selectionOf(selection));
+            return compare(base, head, sink, planOf(plan), selectionOf(selection), note);
         } catch (RuntimeException e) {
             String reason = describe(e);
             log.warn("실행 검증 실패: {}", reason, e);
             sink.failed(Stage.EXEC_PREPARE, reason);
+            note.accept("DB 쿼리 비교 안 함 (실행 검증 실패)");
             for (Side s : sides) {
                 if (s.runId > 0) {
                     runs.fail(s.runId, reason, null, null);
@@ -278,9 +284,11 @@ public class TestRunService {
      * 증거 테스트는 따로 판정한다: base 통과 · head 실패면 PR 이 그 동작을 바꿨다는 증거라 MAJOR.
      * head 호출 기록이 있으면 바뀐 메서드마다 지나간 테스트를 찾고, 하나도 없으면 MINOR.
      */
-    private List<Finding> compare(Side base, Side head, EventSink sink, EvidencePlan plan, TestSelection selection) {
+    private List<Finding> compare(Side base, Side head, EventSink sink, EvidencePlan plan, TestSelection selection,
+                                  Consumer<String> note) {
         if (base.result == null || !"DONE".equals(base.result.status())) {
             sink.skipped(Stage.EXEC_DIFF, "base 실행이 끝나지 않아 비교하지 않음");
+            note.accept("DB 쿼리 비교 안 함 (base 실행이 끝나지 않음)");
             sink.skipped(Stage.EXEC_MUTATION, "base 실행이 끝나지 않음");
             return List.of();
         }
@@ -288,6 +296,7 @@ public class TestRunService {
             // base 는 빌드 · 테스트가 됐는데 head 는 안 됨 = 이번 PR 이 빌드를 깨뜨렸을 가능성
             String reason = head.result == null ? "실행 실패" : head.result.error();
             sink.skipped(Stage.EXEC_MUTATION, "head 빌드 · 테스트 실패");
+            note.accept("DB 쿼리 비교 안 함 (head 빌드 · 테스트 실패)");
             sink.done(Stage.EXEC_DIFF, "head 빌드 · 테스트 실패", data("headFailed", true, "reason", reason));
             return List.of(new Finding("EXEC_HEAD_BUILD_FAILED", Category.IMPACT, Severity.BLOCKER, null, null,
                     "head 에서 빌드 · 테스트를 실행하지 못함",
@@ -373,6 +382,11 @@ public class TestRunService {
                     String.join("\n", untested.stream().limit(MAX_LISTED).toList()), "untested", Finding.TOOL));
         }
 
+        QueryReview.Report queries = QueryReview.review(querySide(base, baseCases), querySide(head, headCases),
+                plan.changed(), changedTests(selection));
+        findings.addAll(queries.findings());
+        note.accept(queries.note());
+
         Map<String, Object> selected = selectionResult(selection, diff);
         findings.addAll(mutation(selection.mutation(), head, sink));
 
@@ -386,6 +400,9 @@ public class TestRunService {
         if (differing > 0) {
             summary += " · 결과 차이 " + differing;
         }
+        if (!queries.findings().isEmpty()) {
+            summary += " · 쿼리 지적 " + queries.findings().size();
+        }
         sink.done(Stage.EXEC_DIFF, summary, data(
                 "regressions", names(diff.regressions()),
                 "newFailures", names(diff.newFailures()),
@@ -395,9 +412,38 @@ public class TestRunService {
                 "coverage", coverage,
                 "behavior", behavior,
                 "traced", !headTrace.isEmpty(),
+                "queries", data("recorded", queries.recorded(), "measured", queries.measured(),
+                        "unmeasured", queries.unmeasured(), "rows", queries.rows(),
+                        "findings", queries.findings().stream().map(f -> data("ruleId", f.ruleId(), "title", f.title(),
+                                "file", f.file(), "line", f.line(), "evidence", f.evidence())).toList()),
                 "selection", selected,
                 "flaky", data("head", flaky, "base", baseFlaky.stream().limit(MAX_LISTED).toList())));
         return findings;
+    }
+
+    private QueryReview.Side querySide(Side side, List<TestCase> cases) {
+        Set<String> classes = new HashSet<>();
+        Set<String> failed = new HashSet<>();
+        for (TestCase t : cases) {
+            String type = TestSelector.topLevelOfTrace(t.name());
+            classes.add(type);
+            if (t.failed()) {
+                failed.add(type);
+            }
+        }
+        return new QueryReview.Side(QueryTrace.fromJson(runs.queries(side.runId), mapper), classes, failed);
+    }
+
+    /** 이번 PR 이 바꾼 테스트 클래스. 테스트를 고르지 않았으면 알 수 없어 null */
+    static Set<String> changedTests(TestSelection selection) {
+        if (TestSelection.OFF.equals(selection.mode())) {
+            return null;
+        }
+        Set<String> changed = new HashSet<>();
+        selection.tests().stream()
+                .filter(t -> t.reasons().stream().anyMatch(r -> "CHANGED_TEST".equals(r.kind())))
+                .forEach(t -> changed.add(t.className()));
+        return changed;
     }
 
     /**

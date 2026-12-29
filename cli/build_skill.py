@@ -47,11 +47,10 @@ def build(args, tmp):
     shutil.copyfile(CLI.parent / "runner" / "sqs_capture.py", payload / "sqs_capture.py")
     shutil.copyfile(CLI.parent / "runner" / "aws_capture.py", payload / "aws_capture.py")
     engine = CLI / "costengine"
-    platforms = ("linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64") if target == "posix" else (
-        target.replace("windows/", "linux/"),)
+    platforms = ("linux/amd64", "linux/arm64", "darwin/amd64", "darwin/arm64") if target == "posix" else (target,)
     for platform in platforms:
         system, arch = platform.split("/")
-        name = f"cost-engine-{system}-{arch}"
+        name = f"cost-engine-{system}-{arch}" + (".exe" if system == "windows" else "")
         subprocess.run(["go", "build", "-trimpath", "-buildvcs=false", "-mod=readonly",
                         "-o", str((payload / name).resolve()), "."], cwd=engine, check=True,
                        env={**os.environ, "GOOS": system, "GOARCH": arch, "CGO_ENABLED": "0"})

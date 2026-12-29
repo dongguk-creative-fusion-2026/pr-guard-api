@@ -12,6 +12,12 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && (userdel -r ubuntu 2>/dev/null || true) \
     && useradd --uid 1000 --create-home runner
+# 임시 PostgreSQL: 테스트에 DB 가 필요한 레포에서 run-tests 가 실행마다 빈 DB 를 띄운다. 이미지에 기본 DB 는 만들지 않는다
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-common \
+    && echo 'create_main_cluster = false' >> /etc/postgresql-common/createcluster.conf \
+    && apt-get install -y --no-install-recommends postgresql-16 \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=agent /agent/build/libs/trace-agent.jar /opt/prguard/trace-agent.jar
 # 레포가 툴체인으로 Java 17 을 요구하는 경우가 많다 (Spring Boot 3 기본). 기본 JDK 21 옆에 17 을 둔다
 COPY --from=eclipse-temurin:17-jdk-noble /opt/java/openjdk /opt/java/17

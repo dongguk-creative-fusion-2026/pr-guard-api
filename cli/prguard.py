@@ -187,7 +187,7 @@ def cost_table(report):
     from decimal import Decimal
     review = report.get("costReview") or {}
     runs = review.get("monthlyRuns")
-    basis = f" (월 {runs:,}회 가정)" if runs is not None else ""
+    basis = f" (요청 비용 · 월 {runs:,}회 가정)" if runs and any(not i.get("recurring") and i.get("monthlyDeltaUsd") is not None for i in review.get("items", [])) else ""
     lines = [f"| 서비스 | 변경 전 → 변경 후 | 예상 월 증액{basis} |", "|---|---|---:|"]
     labels = {"sqs": "SQS", "s3": "S3", "lambda": "Lambda", "secretsmanager": "Secrets Manager",
               "kms": "KMS", "sns": "SNS", "dynamodb": "DynamoDB"}

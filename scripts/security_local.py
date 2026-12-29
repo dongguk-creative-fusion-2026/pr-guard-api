@@ -4,9 +4,11 @@ import json
 import os
 from pathlib import Path
 import secrets
+import shutil
 import subprocess
 import sys
 import time
+import webbrowser
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -26,6 +28,8 @@ def config():
 
 
 def compose(*args):
+    if not shutil.which("docker"):
+        raise SystemExit("Docker 명령을 찾지 못했습니다. Docker Desktop 설치와 PATH를 확인하세요.")
     subprocess.run(["docker", "compose", "--env-file", str(CONFIG), "-f", "compose.security.yaml", *args],
                    cwd=ROOT, env={**os.environ, **config()}, check=True)
 
@@ -58,12 +62,24 @@ def cli(*args):
     return proc.stdout.strip()
 
 
+def read_web(path):
+    for _ in range(90):
+        try:
+            with urlopen(WEB + path, timeout=45) as response:
+                return response.read().decode().replace("<!-- -->", "")
+        except HTTPError:
+            raise
+        except (URLError, TimeoutError, ConnectionError):
+            time.sleep(2)
+    raise SystemExit("웹 서버가 준비되지 않았습니다. security_local.py logs 로 확인하세요.")
+
+
 def check(number):
-    if not number or number <= 0:
+    if not number or not 1 <= number <= 2147483647:
         raise SystemExit("열린 샌드박스 PR 번호를 지정하세요.")
     url = f"https://github.com/{REPO}/pull/{number}"
     report = json.loads(cli("analyze", url, "--json"))
-    rid = str(report["analysisId"])
+    rid = str(int(report["analysisId"]))
     for _ in range(15):
         if report["status"] not in {"RUNNING", "PENDING"}:
             break
@@ -81,38 +97,43 @@ def check(number):
     print(chat)
     if summary["securityUrl"] != link + "#security" or chat != review["chatSummaryMarkdown"]:
         raise SystemExit("CLI 요약 또는 보고서 주소 불일치")
-    for _ in range(90):
-        try:
-            with urlopen(link, timeout=45) as response:
-                html = response.read().decode()
-            break
-        except HTTPError:
-            raise
-        except (URLError, TimeoutError, ConnectionError):
-            time.sleep(2)
-    else:
-        raise SystemExit("웹 서버가 준비되지 않았습니다. security_local.py logs 로 확인하세요.")
-    html = html.replace("<!-- -->", "")
+    html = read_web("/agent/reports/" + rid)
     required = ['id="security"', review["headSha"][:12], f"보안 지적 {summary['total']}건",
                 'data-status="' + summary["guarddogStatus"] + '"']
     if not all(value in html for value in required):
         raise SystemExit("웹 보고서에서 커밋, 보안 집계 또는 GuardDog 상태가 일치하지 않습니다.")
     print("CLI와 웹 보고서 일치", summary["securityUrl"])
+    return summary["securityUrl"]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["up", "check", "logs", "down"])
     parser.add_argument("pr", type=int, nargs="?")
+    parser.add_argument("--open", action="store_true", help="검증한 로컬 페이지를 브라우저에서 열기")
     args = parser.parse_args()
     if args.action == "up":
-        if not (ROOT.parent / "pr-guard-web/src/app/agent/reports/[id]/SecurityReport.tsx").is_file():
+        if not (ROOT.parent / "pr-guard-web/src/app/LocalCliHome.tsx").is_file():
             raise SystemExit("같은 상위 폴더에 pr-guard-web의 feat/security-report 브랜치가 필요합니다.")
         compose("up", "--build", "-d")
         register()
-        print("API", API, "웹", WEB, "· npm 설치 후 준비됩니다.")
+        print("웹 준비 중 · 첫 실행은 npm 설치에 시간이 걸립니다.", flush=True)
+        if 'data-local-cli="true"' not in read_web("/"):
+            raise SystemExit("CLI 홈을 찾지 못했습니다. 웹 브랜치와 PRGUARD_LOCAL_CLI 설정을 확인하세요.")
+        print("API", API, "웹", WEB)
+        if args.open:
+            webbrowser.open(WEB + "/")
     elif args.action == "check":
-        check(args.pr)
+        if args.pr is None:
+            if not args.open:
+                parser.error("열린 샌드박스 PR 번호를 지정하세요.")
+            value = input("샌드박스 PR 번호 [8] > ").strip() or "8"
+            if not value.isascii() or not value.isdigit() or len(value) > 10:
+                parser.error("PR 번호는 양의 정수로 입력하세요.")
+            args.pr = int(value)
+        link = check(args.pr)
+        if args.open:
+            webbrowser.open(link)
     elif args.action == "logs":
         compose("logs", "--tail", "100")
     else:

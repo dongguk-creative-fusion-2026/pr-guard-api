@@ -48,6 +48,8 @@ services:
     ports: ["127.0.0.1:3000:3000"]
     environment:
       API_BASE_URL: http://api:8080
+      AGENT_WEB_URL: http://127.0.0.1:3000
+      PRGUARD_LOCAL_CLI: "true"
       API_TOKEN: ${PRGUARD_LOCAL_TOKEN}
       NEXT_TELEMETRY_DISABLED: "1"
 volumes:

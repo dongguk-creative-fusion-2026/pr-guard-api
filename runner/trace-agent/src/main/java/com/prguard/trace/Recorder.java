@@ -35,7 +35,8 @@ public final class Recorder {
     private static final Map<Long, LongAdder> EDGES = new ConcurrentHashMap<>();
     private static final Map<Integer, Set<Integer>> TESTS = new ConcurrentHashMap<>();
     private static final ThreadLocal<Stack> STACK = ThreadLocal.withInitial(Stack::new);
-    private static final ThreadLocal<int[]> CURRENT_TEST = ThreadLocal.withInitial(() -> new int[] {-1});
+    /** [지금 테스트의 함수 번호 (아니면 -1), 이 스레드에서 바깥 함수에 들어온 횟수] */
+    private static final ThreadLocal<int[]> CURRENT_TEST = ThreadLocal.withInitial(() -> new int[] {-1, 0});
 
     private Recorder() {
     }
@@ -51,6 +52,7 @@ public final class Recorder {
         Stack stack = STACK.get();
         int[] test = CURRENT_TEST.get();
         if (stack.size == 0) {
+            test[1]++;
             int hash = name.indexOf('#');
             String type = hash < 0 ? name : name.substring(0, hash);
             int dollar = type.indexOf('$');
@@ -74,6 +76,33 @@ public final class Recorder {
 
     public static void exit(int depth) {
         STACK.get().truncate(depth);
+    }
+
+    /** 이 스레드가 지금 실행 중인 테스트 함수. 테스트 밖이면 null */
+    static String currentTest() {
+        int test = CURRENT_TEST.get()[0];
+        if (test < 0 || STACK.get().size == 0) {
+            return null;
+        }
+        synchronized (NAMES) {
+            return NAMES.get(test);
+        }
+    }
+
+    /** 이 스레드가 지금 실행 중인 가장 안쪽 프로젝트 함수. 없으면 null */
+    static String currentMethod() {
+        Stack stack = STACK.get();
+        if (stack.size == 0) {
+            return null;
+        }
+        synchronized (NAMES) {
+            return NAMES.get(stack.peek());
+        }
+    }
+
+    /** 같은 테스트 함수를 다시 실행했는지 구분하는 번호 */
+    static int currentRun() {
+        return CURRENT_TEST.get()[1];
     }
 
     private static int id(String name) {
@@ -151,7 +180,7 @@ public final class Recorder {
         }
     }
 
-    private static String quote(String s) {
+    static String quote(String s) {
         StringBuilder sb = new StringBuilder("\"");
         for (char c : s.toCharArray()) {
             if (c == '"' || c == '\\') {

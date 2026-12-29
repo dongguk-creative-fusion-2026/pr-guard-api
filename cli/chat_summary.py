@@ -95,7 +95,7 @@ def chat_summary(report, title=None, current_sha=None):
         lines.extend(["", "| 구분 | 발견한 변경 | 예상 월 증액 |", "|---|---|---:|", *rows])
     if by_service:
         basis = []
-        if cost.get("monthlyRuns") is not None:
+        if cost.get("monthlyRuns") and any(i.get("monthlyDeltaUsd") is not None and not i.get("recurring") for i in cost.get("items", [])):
             basis.append(f"월 {cost['monthlyRuns']:,}회 실행 가정")
         if priced:
             basis.append("산정된 월 증감액 **" + money(total) + "**")

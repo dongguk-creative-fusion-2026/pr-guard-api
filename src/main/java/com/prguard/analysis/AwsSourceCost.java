@@ -56,7 +56,7 @@ public final class AwsSourceCost {
     }
     private static final Pattern TOKENS = Pattern.compile(
         "(?s:/\\*.*?\\*/|\"\"\".*?\"\"\"|'''.*?''')|//[^\\n]*|#[^\\n]*|(?:\"(?:\\\\.|[^\"\\\\])*+\"|'(?:\\\\.|[^'\\\\])*+'|`(?:\\\\.|[^`\\\\])*+`)|[\\w$]+|[^\\s]");
-    private record Token(String value, int line) {}
+    record Token(String value, int line) {}
     private static List<Token> tokens(String source) {
         List<Token> out = new ArrayList<>();
         Matcher m = TOKENS.matcher(source);
@@ -72,11 +72,39 @@ public final class AwsSourceCost {
     private static String literal(String s) {
         return s.length() >= 2 && (s.startsWith("'") || s.startsWith("\"")) ? s.substring(1,s.length()-1) : "";
     }
-    private static Map<Key,List<String>> scan(Path root, String name) throws IOException {
-        Map<Key,List<String>> calls = new TreeMap<>();
+    private record Site(String location,long units) {}
+    private static Map<Key,List<Site>> scan(Path root, String name) throws IOException {
+        Map<Key,List<Site>> calls = new TreeMap<>();
         Path path = root.resolve(name).normalize();
         if (!path.startsWith(root) || !path.toRealPath().startsWith(root.toRealPath()) || Files.size(path)>1_000_000)
             throw new IOException("unreadable");
+        if (name.endsWith(".json")) {
+            var template = new ObjectMapper().readTree(path.toFile());
+            if (template == null || !template.path("Resources").isObject()) return calls;
+            if (template.has("Transform")) throw new IOException("template transform");
+            for (var entry : template.path("Resources").properties()) {
+                var resource = entry.getValue();
+                var props = resource.path("Properties");
+                Key key;
+                switch (resource.path("Type").asText()) {
+                    case "AWS::SecretsManager::Secret" -> {
+                        if (props.has("ReplicaRegions")) throw new IOException("replicated secret");
+                        key = new Key("secretsmanager","StoredSecret");
+                    }
+                    case "AWS::ElasticLoadBalancingV2::LoadBalancer" -> {
+                        var type = props.path("Type");
+                        if (!type.isMissingNode() && !type.isTextual()) throw new IOException("dynamic type");
+                        if (!type.asText("application").equals("application")) continue;
+                        key = new Key("elbv2","ApplicationLoadBalancer");
+                    }
+                    default -> { continue; }
+                }
+                if (resource.has("Condition") || resource.has("DeletionPolicy") || resource.has("UpdateReplacePolicy"))
+                    throw new IOException("conditional resource lifecycle");
+                calls.computeIfAbsent(key, ignored -> new ArrayList<>()).add(new Site(name+" · "+entry.getKey(),1));
+            }
+            return calls;
+        }
         List<Token> t = tokens(Files.readString(path));
         Map<String,String> types = new HashMap<>(), clients = new HashMap<>(), commands = new HashMap<>();
         Set<String> boto = new HashSet<>();
@@ -112,7 +140,7 @@ public final class AwsSourceCost {
                 String service=normalize(literal(at(t,i+4)));
                 if (SERVICES.containsKey(service) && at(t,i-1).equals("=")) clients.put(at(t,i-2),service);
                 if (at(t,i+5).equals(")") && at(t,i+6).equals(".") && at(t,i+8).equals("("))
-                    add(calls,service,at(t,i+7),name,t.get(i).line());
+                    add(calls,service,at(t,i+7),name,t,i+8);
             }
             if (clients.containsKey(s) && at(t,i+1).equals(".") && at(t,i+3).equals("(")) {
                 String service=clients.get(s), op=at(t,i+2);
@@ -120,29 +148,33 @@ public final class AwsSourceCost {
                     String[] command=commands.get(at(t,i+5)).split("/");
                     if (command[0].equals(service)) op=command[1];
                 }
-                add(calls, service,op,name,t.get(i).line());
+                add(calls, service,op,name,t,i+3);
             }
         }
         return calls;
     }
-    private static void add(Map<Key,List<String>> calls,String service,String op,String name,int line) {
+    private static void add(Map<Key,List<Site>> calls,String service,String op,String name,List<Token> tokens,int open) {
         String canonical = SERVICES.getOrDefault(service,Map.of()).get(normalize(op));
-        if (canonical != null) calls.computeIfAbsent(new Key(service,canonical),k -> new ArrayList<>()).add(name+":"+line);
+        if (canonical == null) return;
+        var shape = SdkCapacity.describe(service,canonical,tokens,open,name);
+        String operation = shape == null ? canonical : shape.label();
+        var site = new Site(name+":"+tokens.get(open).line(),shape == null ? 1 : shape.count());
+        calls.computeIfAbsent(new Key(service,operation),k -> new ArrayList<>()).add(site);
     }
     public static Row row(String service,String op,long before,long after,List<String> evidence,String unit) {
         return new Row(service,op,before,after,evidence,null,null,unit);
     }
-    private static boolean supported(String path) { return path.matches(".*\\.(py|[cm]?[jt]sx?|java)"); }
+    private static boolean supported(String path) { return path.matches(".*\\.(json|py|[cm]?[jt]sx?|java)"); }
     public static Report compare(Checkout checkout,List<ChangedFile> files) {
         List<String> notes=new ArrayList<>();
-        Map<Key,List<String>> base=new TreeMap<>(),head=new TreeMap<>();
+        Map<Key,List<Site>> base=new TreeMap<>(),head=new TreeMap<>();
         if (checkout==null) return new Report(List.of(),List.of("커밋 소스를 읽지 못했습니다."),null);
         var profile = profile(checkout.baseDir(),notes);
         for (var f: files) {
             String old=f.previousFilename()==null ? f.filename() : f.previousFilename();
             try {
-                var a=!f.status().equals("added") && supported(old) ? scan(checkout.baseDir(),old) : Map.<Key,List<String>>of();
-                var b=!f.removed() && supported(f.filename()) ? scan(checkout.headDir(),f.filename()) : Map.<Key,List<String>>of();
+                var a=!f.status().equals("added") && supported(old) ? scan(checkout.baseDir(),old) : Map.<Key,List<Site>>of();
+                var b=!f.removed() && supported(f.filename()) ? scan(checkout.headDir(),f.filename()) : Map.<Key,List<Site>>of();
                 a.forEach((k,v)->base.computeIfAbsent(k,ignored->new ArrayList<>()).addAll(v));
                 b.forEach((k,v)->head.computeIfAbsent(k,ignored->new ArrayList<>()).addAll(v));
             } catch(IOException | InvalidPathException e) { notes.add(f.filename()+" 비교 생략"); }
@@ -151,15 +183,17 @@ public final class AwsSourceCost {
         List<Row> rows=new ArrayList<>();
         for (var k:keys) {
             var a=base.getOrDefault(k,List.of()); var b=head.getOrDefault(k,List.of());
-            if(a.size()==b.size()) continue;
+            long before=a.stream().mapToLong(Site::units).sum(), after=b.stream().mapToLong(Site::units).sum();
+            if(before==after) continue;
             List<String> evidence=new ArrayList<>();
-            a.stream().limit(20).forEach(line->evidence.add("base "+line));
-            b.stream().limit(20).forEach(line->evidence.add("head "+line));
-            var row = row(k.service,k.operation,a.size(),b.size(),evidence,"호출 위치");
+            a.stream().limit(20).forEach(line->evidence.add("base "+line.location()));
+            b.stream().limit(20).forEach(line->evidence.add("head "+line.location()));
+            boolean resource = Set.of("StoredSecret","ApplicationLoadBalancer").contains(k.operation) || SdkCapacity.isCapacity(k.operation);
+            var row = row(k.service,k.operation,before,after,evidence,resource ? "리소스" : "호출 위치");
             Double custom = profile.usdPerMillionRequests.get(k.service+"/"+k.operation);
-            if (custom != null && row.usdPerMillion() == null) {
+            if (!resource && custom != null && row.usdPerMillion() == null) {
                 evidence.add("기준 커밋의 .prguard/aws-cost-profile.json · 호출 100만 회당 USD " + custom);
-                row = new Row(k.service,k.operation,a.size(),b.size(),evidence,custom,null,"호출 위치");
+                row = new Row(k.service,k.operation,before,after,evidence,custom,null,"호출 위치");
             }
             rows.add(row);
         }

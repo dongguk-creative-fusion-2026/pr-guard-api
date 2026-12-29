@@ -12,6 +12,16 @@ py -3 scripts/security_local.py check 8
 
 macOS와 Linux에서는 py -3 대신 python3을 사용한다. 8번이 닫혔다면 [공개 샌드박스의 열린 PR](https://github.com/dongguk-creative-fusion-2026/pr-guard-sandbox/pulls) 번호로 바꾼다. 첫 실행에는 이미지 빌드, 검사 도구 설치와 npm ci가 필요하다.
 
+## Windows에서 실행하기
+
+이전에 받은 실행 ZIP은 예전 커밋을 사용한다. 위 두 브랜치를 같은 상위 폴더에 준비하고 **pr-guard-api 폴더**의 실행 파일을 사용한다. 이전 구성으로 실행 중이라면 먼저 해당 구성의 종료 명령으로 서버를 내린다.
+
+1. Docker Desktop 실행 후 Start.cmd를 연다. 빌드와 초기화가 끝나면 [CLI 홈](http://127.0.0.1:3000/)이 열린다.
+2. Check.cmd를 열고 샌드박스 PR 번호를 입력한다. Enter만 누르면 8번을 사용한다. 분석과 일치 검증이 끝나면 보안 상세가 열린다.
+3. Stop.cmd로 서버를 내린다. 데이터베이스 볼륨은 유지한다.
+
+CLI 홈의 조회는 새 분석을 시작하지 않는다. 저장된 결과에서 보안 상세와 전체 보고서를 열 수 있다. 기존 프로젝트 화면은 [대시보드](http://127.0.0.1:3000/dashboard)에 남아 있다. Compose가 로컬 웹에만 PRGUARD_LOCAL_CLI=true를 설정한다. PRGUARD_INSTALLER_SHA256이 설정된 환경에서는 팀의 설치 페이지를 우선한다.
+
 ## 동작 범위
 
 - up은 전용 PostgreSQL 볼륨을 만들고 API를 127.0.0.1:18081, 웹을 127.0.0.1:3000에 연결한다. 로컬 토큰과 DB 암호는 Git과 Docker 빌드에서 제외된 .env.security-local에 생성한다. DB 볼륨을 유지하는 동안 이 파일도 보존한다.
@@ -40,4 +50,6 @@ py -3 -m unittest discover -s cli/tests -p "test_*summary.py"
 cd ../pr-guard-web
 npm.cmd ci
 npm.cmd test
+npm.cmd run build
+node --test tests/cli-report.integration.mjs
 ~~~
