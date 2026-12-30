@@ -94,7 +94,6 @@ def check(number):
     summary = review["securitySummary"]
     link = WEB + "/agent/reports/" + rid
     chat = cli("review", url, "--chat")
-    print(chat)
     if summary["securityUrl"] != link + "#security" or chat != review["chatSummaryMarkdown"]:
         raise SystemExit("CLI 요약 또는 보고서 주소 불일치")
     html = read_web("/agent/reports/" + rid)
@@ -102,6 +101,10 @@ def check(number):
                 'data-status="' + summary["guarddogStatus"] + '"']
     if not all(value in html for value in required):
         raise SystemExit("웹 보고서에서 커밋, 보안 집계 또는 GuardDog 상태가 일치하지 않습니다.")
+    # Use the same verified response without another GitHub lookup.
+    sys.path.insert(0, str(ROOT / "cli"))
+    from terminal_summary import terminal_summary
+    print(terminal_summary(review, lookup.get("title"), lookup.get("currentHeadSha")))
     print("CLI와 웹 보고서 일치", summary["securityUrl"])
     return summary["securityUrl"]
 

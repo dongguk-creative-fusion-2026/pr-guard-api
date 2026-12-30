@@ -14,6 +14,7 @@ import webbrowser
 import sqs_cost
 from chat_summary import chat_summary
 from security_summary import security_summary
+from terminal_summary import terminal_summary
 
 
 class Failure(Exception):
@@ -255,7 +256,9 @@ def main():
         command.add_argument("--repo", help="PR 번호 사용 시 소유자/저장소 지정")
 
     for command in (review, analyze, result):
-        command.add_argument("--chat", action="store_true", help="완료된 리뷰의 보안·DB 지적과 AWS 비용을 표로 출력합니다.")
+        output = command.add_mutually_exclusive_group()
+        output.add_argument("--chat", action="store_true", help="완료된 리뷰를 채팅용 마크다운으로 출력합니다.")
+        output.add_argument("--pretty", action="store_true", help="보안 요약과 보고서 링크를 터미널용으로 출력합니다.")
     args = parser.parse_args()
     try:
         if args.command == "cost":
@@ -320,10 +323,13 @@ def main():
             review["securitySummary"] = security_summary(review)
             review["costSummaryMarkdown"] = cost_table(review)
             review["chatSummaryMarkdown"] = chat_summary(review, data.get("title"), data.get("currentHeadSha"))
+            if args.pretty and not args.json:
+                print(terminal_summary(review, data.get("title"), data.get("currentHeadSha")))
+                return 0
             if args.chat and not args.json:
                 print(review["chatSummaryMarkdown"])
                 return 0
-        elif args.chat and not args.json:
+        elif (args.pretty or args.chat) and not args.json:
             if not review:
                 print("저장된 리뷰가 없습니다.")
             else:

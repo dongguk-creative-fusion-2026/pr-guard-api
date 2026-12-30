@@ -22,17 +22,23 @@ def report_url(raw, anchor=None):
         return None
 
 
+def active_security(report):
+    def order(finding):
+        level = finding.get("severity")
+        return LEVELS.index(level if level in LEVELS else "UNKNOWN")
+
+    return sorted((f for f in report.get("findings") or [] if f.get("category") == "SECURITY"
+                   and (f.get("grounding") or {}).get("status") != "REFUTED"), key=order)
+
+
 def security_summary(report):
     counts = dict.fromkeys(LEVELS, 0)
     issues = []
-    excluded = ai = 0
-    for finding in report.get("findings") or []:
-        if finding.get("category") != "SECURITY":
-            continue
+    excluded = sum(f.get("category") == "SECURITY" and (f.get("grounding") or {}).get("status") == "REFUTED"
+                   for f in report.get("findings") or [])
+    ai = 0
+    for finding in active_security(report):
         status = (finding.get("grounding") or {}).get("status")
-        if status == "REFUTED":
-            excluded += 1
-            continue
         ai += status == "AI_ONLY"
         level = finding.get("severity")
         if level not in counts:
@@ -44,7 +50,6 @@ def security_summary(report):
         title = " ".join("".join(c if c.isprintable() else " " for c in title).split())
         issues.append({"severity": level, "title": title[:79] + "…" if len(title) > 80 else title,
                        "aiOnly": status == "AI_ONLY"})
-    issues.sort(key=lambda item: LEVELS.index(item["severity"]))
     guard = (report.get("changeEvidence") or {}).get("guarddog") or {}
     status = guard.get("status")
     return {"total": len(issues), "bySeverity": counts, "aiOnly": ai, "refuted": excluded,

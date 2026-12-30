@@ -46,6 +46,19 @@ def chat_summary(report, title=None, current_sha=None):
     guard = "GuardDog " + GUARDDOG[security["guarddogStatus"]]
     if security["requiresAttention"]:
         guard += " · 의존성 검증 결과 확인 필요"
+    # A security-only review has no monthly cost column.
+    if not (report.get("costReview") or {}).get("items") and not any(
+            f.get("category") == "DATABASE" and (f.get("grounding") or {}).get("status") != "REFUTED"
+            for f in report.get("findings") or []):
+        if security["topFindings"]:
+            lines.append("")
+            for issue in security["topFindings"]:
+                suffix = " (AI 추정)" if issue["aiOnly"] else ""
+                lines.append(f"- **{issue['severity']}** · {cell(issue['title'])}{suffix}")
+            if security["total"] > 2:
+                lines.append(f"- 외 {security['total'] - 2}건")
+        lines.extend(["", "> " + guard])
+        return append_links(lines, security, report)
     lines.extend(["", guard])
     rows = []
     for issue in security["topFindings"]:
@@ -101,6 +114,10 @@ def chat_summary(report, title=None, current_sha=None):
             basis.append("산정된 월 증감액 **" + money(total) + "**")
         if basis:
             lines.extend(["", " · ".join(basis)])
+    return append_links(lines, security, report)
+
+
+def append_links(lines, security, report):
     if security["securityUrl"]:
         lines.extend(["", "[보안 상세](" + quote(security["securityUrl"], safe=":/?#=&%+@") + ")"])
     lines.extend(["", report_link(report.get("reportUrl"))])

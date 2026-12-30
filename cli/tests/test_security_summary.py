@@ -5,6 +5,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from chat_summary import chat_summary
 from security_summary import security_summary
+from terminal_summary import terminal_summary
+from unittest.mock import patch
 
 
 def issue(level, title, status=None, **extra):
@@ -51,6 +53,30 @@ class SecuritySummaryTest(unittest.TestCase):
             self.assertIn("…", text)
             for fragment in ("secret", "\x1b", "<script>", "](http"):
                 self.assertNotIn(fragment, text)
+
+    def test_terminal_redaction_order_and_color(self):
+        report = {"findings": [
+            issue("INFO", "끝", file="last.py"),
+            issue("BLOCKER", "제외", "REFUTED", file="hidden.py"),
+            issue("MAJOR", "secret", file="path/config.yml", line=4,
+                  ruleId="HARDCODED_SECRET", message="secret", evidence="secret"),
+            issue("BLOCKER", "인증 확인", file="src/login.py", line=12)],
+            "changeEvidence": {"guarddog": {"status": "PARTIAL"}},
+            "reportUrl": "javascript:alert(1)"}
+        with patch.dict("os.environ", {"NO_COLOR": "1", "FORCE_COLOR": "1", "COLUMNS": "41"}):
+            output = terminal_summary(report, "\x1b[31m테스트\n항목", "different")
+        for term in ["이전 커밋", "보안 지적 3건", "일부 검사 미완료", "외 1건", "URL 미설정"]:
+            self.assertIn(term, output)
+        self.assertLess(output.index("login.py:12"), output.index("config.yml:4"))
+        for token in ["hidden.py", "secret", "last.py", "\x1b", "javascript:"]:
+            self.assertNotIn(token, output)
+        with patch.dict("os.environ", {"FORCE_COLOR": "1"}, clear=True):
+            self.assertIn("\x1b[", terminal_summary(report))
+
+    def test_security_chat_has_no_empty_price_column(self):
+        output = chat_summary({"findings": [issue("MAJOR", "검사 결과")]})
+        self.assertIn("- **MAJOR** · 검사 결과", output)
+        self.assertNotIn("월 증액", output)
 
     def test_chat_does_not_claim_results_before_completion(self):
         from contextlib import redirect_stdout

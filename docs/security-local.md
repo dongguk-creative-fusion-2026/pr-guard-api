@@ -35,9 +35,12 @@ CLI 홈의 조회는 새 분석을 시작하지 않는다. 저장된 결과에�
 ~~~powershell
 $env:PRGUARD_API_URL = "http://127.0.0.1:18081"
 $pr = "https://github.com/dongguk-creative-fusion-2026/pr-guard-sandbox/pull/8"
+py -3 cli/prguard.py review $pr --pretty
 py -3 cli/prguard.py review $pr --chat
 py -3 cli/prguard.py review $pr --json
 ~~~
+
+터미널에서 --pretty를 사용하면 전체 판정, 보안 심각도, 상위 지적의 위치와 두 링크가 표시된다. Windows Terminal 등에서 색상이 자동으로 적용된다. NO_COLOR 환경 변수를 설정하면 색상을 끌 수 있다. --chat은 대화용 마크다운, --json은 자동화용이다. 기본 출력은 JSON이다.
 
 review는 새 분석을 요청하지 않는다. 완료 시 채팅에는 심각도별 건수와 상위 두 항목, GuardDog 검사 상태, 보안 상세와 전체 보고서 링크가 나온다. 기존 DB와 AWS 출력도 유지된다. AI 추정은 포함 건수를 별도로 표기하고 반증된 지적은 합계에서 제외한다. SECURITY 지적 수와 패키지 위험 신호 수를 더하지 않는다.
 
