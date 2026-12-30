@@ -192,6 +192,7 @@ class GuardDogReviewIntegrationTest {
         JsonNode detail = review("pkg==1.0.0", disabled, mock(GuardDogClient.class), "review-legacy-context.json");
         long id = detail.at("/review/id").asLong();
         jdbc.sql("UPDATE reviews SET context = context - 'guarddog' WHERE id = :id").param("id", id).update();
+        assertThat(mapper.readTree(reviews.changeEvidence(id).orElseThrow()).path("guarddog").isNull()).isTrue();
         JsonNode legacy = fetchReview(id);
         assertThat(legacy.at("/context/guarddog").isMissingNode()).isTrue();
         assertThat(legacy.at("/review/status").asText()).isEqualTo("DONE");
@@ -260,6 +261,9 @@ class GuardDogReviewIntegrationTest {
         verifyNoInteractions(publisher);
 
         JsonNode detail = fetchReview(pending.id());
+        JsonNode evidence = mapper.readTree(reviews.changeEvidence(pending.id()).orElseThrow());
+        assertThat(evidence.path("guarddog")).isEqualTo(detail.at("/context/guarddog"));
+        assertThat(evidence.at("/securityStages/CHECK_C").asText()).isEqualTo("DONE");
         assertThat(jdbc.sql("SELECT count(*) FROM review_events WHERE review_id = :id AND stage = 'CHECK_C'")
                 .param("id", pending.id()).query(Long.class).single()).isGreaterThanOrEqualTo(2);
         JsonNode verdictEvent = mapper.readTree(jdbc.sql("SELECT data::text FROM review_events WHERE review_id = :id AND stage = 'VERDICT'")

@@ -42,7 +42,7 @@ def build(args, tmp):
         with ZipFile(io.BytesIO(runtime)) as files:
             files.extractall(payload)
         (payload / "prguard.ps1").write_text('& "$PSScriptRoot/python.exe" "$PSScriptRoot/prguard.py" @args\nexit $LASTEXITCODE\n')
-    for name in ["prguard.py", "chat_summary.py", "credentials.py", "sqs_cost.py", "aws_usage.py", "aws-request-prices.json"]:
+    for name in ["prguard.py", "chat_summary.py", "security_summary.py", "terminal_summary.py", "credentials.py", "sqs_cost.py", "aws_usage.py", "aws-request-prices.json"]:
         shutil.copyfile(CLI / name, payload / name)
     shutil.copyfile(CLI.parent / "runner" / "sqs_capture.py", payload / "sqs_capture.py")
     shutil.copyfile(CLI.parent / "runner" / "aws_capture.py", payload / "aws_capture.py")
